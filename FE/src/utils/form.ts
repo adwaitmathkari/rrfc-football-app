@@ -1,7 +1,7 @@
 import type { Game } from '../api/types';
 import { gameStartsAt, type Outcome, outcomeFor } from './format';
 
-export const FORM_LENGTH = 5;
+const FORM_LENGTH = 5;
 
 /** Each player's last 5 results (W/D/L), oldest first, from games that have a score. */
 export function recentForm(games: Game[]): Map<string, Outcome[]> {

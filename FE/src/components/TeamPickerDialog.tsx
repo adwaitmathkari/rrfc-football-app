@@ -19,9 +19,10 @@ import {
 import { useMemo, useState } from 'react';
 import { api } from '../api/endpoints';
 import type { Game, Position, PublicUser } from '../api/types';
-import { blueShare, suggestTeams } from '../utils/balance';
+import { blueShare, type Player, suggestTeams } from '../utils/balance';
 import { errorMessage, type Outcome, type Team, teamsComplete } from '../utils/format';
 import { FormGuide } from './FormGuide';
+import { WHITE_TEAM_SX } from './TeamChip';
 import { POSITION_ORDER, PositionBadges, PositionDot } from './PositionBadges';
 
 interface Props {
@@ -66,12 +67,14 @@ export function TeamPickerDialog({ game, userOf, form, onClose, onSaved }: Props
   const team2 = squad.filter((id) => choice[id] === 'white');
   const unassigned = squad.length - team1.length - team2.length;
   const complete = teamsComplete({ players: squad, team1, team2 });
-  const known = (ids: string[]) => ids.map(userOf).filter((u): u is PublicUser => !!u);
-  const share = blueShare(known(team1), known(team2));
+  // Players the app can't look up still get a team, counted as average
+  const asPlayers = (ids: string[]): Player[] =>
+    ids.map((id) => userOf(id) ?? { id, positions: [], wins: 0, losses: 0, draws: 0 });
+  const share = blueShare(asPlayers(team1), asPlayers(team2));
 
   /** Fill both teams fairly; pressing again gives a different fair split. */
   const suggest = () => {
-    const { blue, white } = suggestTeams(known(squad), team1);
+    const { blue, white } = suggestTeams(asPlayers(squad), { blue: team1, white: team2 });
     const next: Record<string, Choice> = {};
     squad.forEach((id) => (next[id] = 'none'));
     blue.forEach((id) => (next[id] = 'blue'));
@@ -170,8 +173,7 @@ export function TeamPickerDialog({ game, userOf, form, onClose, onSaved }: Props
                     sx={{
                       px: 1.5,
                       '&.Mui-selected, &.Mui-selected:hover': {
-                        bgcolor: '#fff',
-                        color: 'grey.900',
+                        ...WHITE_TEAM_SX,
                         fontWeight: 800,
                         boxShadow: 'inset 0 0 0 2px var(--mui-palette-grey-700)',
                       },
@@ -224,8 +226,7 @@ function TeamSummary({ team, ids, userOf }: SummaryProps) {
         borderRadius: 1,
         border: 1,
         borderColor: blue ? 'primary.main' : 'grey.400',
-        bgcolor: blue ? 'primary.main' : '#fff',
-        color: blue ? 'primary.contrastText' : 'grey.900',
+        ...(blue ? { bgcolor: 'primary.main', color: 'primary.contrastText' } : WHITE_TEAM_SX),
       }}
     >
       <Typography variant="subtitle2">
