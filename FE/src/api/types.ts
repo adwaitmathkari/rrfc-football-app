@@ -149,6 +149,12 @@ export interface GameInput {
   updatedAt?: string;
 }
 
+/** Group-wide settings; admins change them */
+export interface GroupSettings {
+  /** Rematch is offered when at most this many players differ from an earlier game (0–4) */
+  rematchCap: number;
+}
+
 export type EntryKind = 'turf' | 'medical';
 
 export const SPECIALTIES = ['Physio', 'Sports doctor', 'Orthopaedic', 'Hospital', 'Clinic', 'Other'] as const;

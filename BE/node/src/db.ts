@@ -17,6 +17,7 @@ export const tables = {
   games: `${config.dynamo.tablePrefix}games`,
   directory: `${config.dynamo.tablePrefix}directory`,
   motm: `${config.dynamo.tablePrefix}motm`,
+  settings: `${config.dynamo.tablePrefix}settings`,
 };
 
 // Fine for a small group; switch to indexed queries if tables grow large.

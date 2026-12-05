@@ -64,6 +64,11 @@ export const createPollSchema = z.object({
   displayAfterClosed: z.boolean(),
 });
 
+export const MAX_REMATCH_CAP = 4;
+export const settingsSchema = z
+  .object({ rematchCap: z.number().int().min(0).max(MAX_REMATCH_CAP).optional() })
+  .refine((s) => s.rematchCap !== undefined, 'nothing to change');
+
 export const voteSchema = z.object({ optionId: z.string().min(1).max(64) });
 export const motmVoteSchema = z.object({ playerId: z.string().min(1).max(64) });
 
