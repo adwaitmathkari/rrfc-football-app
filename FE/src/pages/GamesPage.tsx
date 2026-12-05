@@ -89,6 +89,7 @@ export function GamesPage() {
           onTurfAdded={() => void directory.reload()}
           onClose={() => setEditing(null)}
           onSaved={onSaved}
+          onDeleted={onSaved}
         />
       )}
       {pickingTeams && (
