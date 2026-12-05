@@ -23,6 +23,7 @@ import {
 } from '@mui/material';
 import { Link as RouterLink, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../context/AuthContext';
+import { glass } from '../theme';
 import { ChangePasswordDialog } from './ChangePasswordDialog';
 
 /** Pages without their own tab; they live under Me */
@@ -52,7 +53,7 @@ export function AppShell() {
             component="img"
             src="/logo.jpg"
             alt=""
-            sx={{ height: 44, bgcolor: '#fff', borderRadius: 1, p: 0.25 }}
+            sx={{ height: 40, bgcolor: '#fff', borderRadius: 2, p: 0.25, boxShadow: 1 }}
           />
           <Typography variant="h6" sx={{ flexGrow: 1, fontWeight: 700, letterSpacing: 1 }}>
             RRFC
@@ -98,8 +99,19 @@ export function AppShell() {
 
       {user && phone && (
         <Paper
-          elevation={8}
-          sx={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 'appBar', pb: 'env(safe-area-inset-bottom)' }}
+          elevation={0}
+          square
+          sx={{
+            ...glass('bar'),
+            position: 'fixed',
+            bottom: 0,
+            left: 0,
+            right: 0,
+            zIndex: 'appBar',
+            borderTop: 1,
+            borderColor: 'divider',
+            pb: 'env(safe-area-inset-bottom)',
+          }}
         >
           <BottomNavigation showLabels value={currentTab}>
             {TABS.map((t) => (
