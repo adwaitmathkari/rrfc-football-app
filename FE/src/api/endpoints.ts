@@ -1,6 +1,10 @@
 import { request } from './client';
 import type {
   CreatePollInput,
+  Directory,
+  DirectoryEntry,
+  DirectoryInput,
+  UnlinkedLocation,
   Game,
   GameInput,
   Poll,
@@ -41,4 +45,13 @@ export const api = {
   games: (status: 'upcoming' | 'past') => request<Game[]>('GET', `/api/games?status=${status}`),
   createGame: (input: GameInput) => request<Game>('POST', '/api/games', input),
   updateGame: (gameId: string, input: GameInput) => request<Game>('PUT', `/api/games/${id(gameId)}`, input),
+
+  directory: () => request<Directory>('GET', '/api/directory'),
+  createEntry: (input: DirectoryInput) => request<DirectoryEntry>('POST', '/api/directory', input),
+  updateEntry: (entryId: string, input: DirectoryInput) =>
+    request<DirectoryEntry>('PUT', `/api/directory/${id(entryId)}`, input),
+  deleteEntry: (entryId: string) => request<void>('DELETE', `/api/directory/${id(entryId)}`),
+  unlinkedLocations: () => request<UnlinkedLocation[]>('GET', '/api/directory/unlinked-locations'),
+  linkLocations: (turfId: string, locations: string[]) =>
+    request<{ linked: number }>('POST', `/api/directory/${id(turfId)}/link`, { locations }),
 };

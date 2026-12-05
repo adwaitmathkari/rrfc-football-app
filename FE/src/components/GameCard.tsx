@@ -8,15 +8,17 @@ import {
   Card,
   CardContent,
   IconButton,
+  Link,
   Stack,
   type Theme,
   Typography,
   useMediaQuery,
 } from '@mui/material';
 import { type ReactNode, useEffect, useRef } from 'react';
-import type { Game, PublicUser } from '../api/types';
+import type { DirectoryEntry, Game, PublicUser } from '../api/types';
 import { formatDate, type Team, teamsComplete } from '../utils/format';
 import { gameShareText, shareToWhatsApp } from '../utils/share';
+import { mapsLink } from '../utils/upi';
 import { PositionDot } from './PositionBadges';
 import { TeamChip } from './TeamChip';
 
@@ -24,12 +26,14 @@ interface Props {
   game: Game;
   nameOf: (userId: string) => string;
   userOf: (userId: string) => PublicUser | undefined;
+  /** Directory turf the game is linked to, for its current name and directions */
+  turf?: DirectoryEntry;
   highlighted?: boolean;
   onEdit?: () => void;
   onPickTeams?: () => void;
 }
 
-export function GameCard({ game, nameOf, userOf, highlighted = false, onEdit, onPickTeams }: Props) {
+export function GameCard({ game, nameOf, userOf, turf, highlighted = false, onEdit, onPickTeams }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const teamsPicked = teamsComplete(game);
   const unassigned = game.players.filter((id) => !game.team1.includes(id) && !game.team2.includes(id));
@@ -53,7 +57,13 @@ export function GameCard({ game, nameOf, userOf, highlighted = false, onEdit, on
               </Typography>
               <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', color: 'text.secondary' }}>
                 <PlaceIcon fontSize="small" />
-                <Typography variant="body2">{game.location}</Typography>
+                {turf ? (
+                  <Link variant="body2" href={mapsLink(turf)} target="_blank" rel="noopener" color="inherit">
+                    {turf.name}
+                  </Link>
+                ) : (
+                  <Typography variant="body2">{game.location}</Typography>
+                )}
               </Stack>
               <Typography variant="caption" color="text.secondary">
                 Match #{game.id.slice(0, 8)}
@@ -64,7 +74,9 @@ export function GameCard({ game, nameOf, userOf, highlighted = false, onEdit, on
                 label="Share"
                 icon={<WhatsAppIcon />}
                 color="success"
-                onClick={() => shareToWhatsApp(gameShareText(game, nameOf, `${window.location.origin}/games/${game.id}`))}
+                onClick={() =>
+                  shareToWhatsApp(gameShareText(game, nameOf, `${window.location.origin}/games/${game.id}`, turf))
+                }
               />
               {onPickTeams && <CardAction label="Teams" icon={<GroupsIcon />} onClick={onPickTeams} />}
               {onEdit && <CardAction label="Edit" icon={<EditIcon />} onClick={onEdit} />}

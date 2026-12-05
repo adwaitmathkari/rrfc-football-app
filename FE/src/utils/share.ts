@@ -1,16 +1,26 @@
-import type { Game } from '../api/types';
+import type { DirectoryEntry, Game } from '../api/types';
 import { formatDate, teamsComplete } from './format';
+import { mapsLink } from './upi';
 
-/** WhatsApp-formatted game summary (*bold* is WhatsApp markup). */
-export function gameShareText(game: Game, nameOf: (userId: string) => string, link: string): string {
+/** WhatsApp-formatted game summary (*bold* is WhatsApp markup). With a turf, adds directions and who to pay. */
+export function gameShareText(
+  game: Game,
+  nameOf: (userId: string) => string,
+  link: string,
+  turf?: DirectoryEntry,
+): string {
   const team = (ids: string[]) => ids.map(nameOf).join(', ');
-  const lines = ['⚽ *RRFC game*', `📅 ${formatDate(game.date)} · ${game.timeFrom}–${game.timeTo}`, `📍 ${game.location}`, ''];
+  const lines = ['⚽ *RRFC game*', `📅 ${formatDate(game.date)} · ${game.timeFrom}–${game.timeTo}`];
+  lines.push(`📍 ${turf?.name ?? game.location}`);
+  if (turf) lines.push(`🗺️ ${mapsLink(turf)}`);
+  lines.push('');
   if (teamsComplete(game)) {
     lines.push(`🔵 *Blue (${game.team1.length})*: ${team(game.team1)}`, `⚪ *White (${game.team2.length})*: ${team(game.team2)}`);
   } else {
     lines.push(`👥 *Squad (${game.players.length})*: ${team(game.players)}`, '_Teams to be picked_');
   }
   if (game.score) lines.push('', `🏁 *Final*: Blue ${game.score.team1} – ${game.score.team2} White`);
+  if (turf?.upiId) lines.push('', `💸 Pay: ${turf.upiId}${turf.price ? ` (${turf.price})` : ''}`);
   lines.push('', link);
   return lines.join('\n');
 }

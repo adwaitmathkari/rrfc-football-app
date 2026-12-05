@@ -20,6 +20,9 @@ export function GamesPage() {
   const { users, nameOf, userOf } = useUsers();
   const upcoming = useLoad(loadUpcoming);
   const past = useLoad(loadPast);
+  const directory = useLoad(api.directory);
+  const turfs = directory.data?.turfs ?? [];
+  const turfOf = (id?: string | null) => (id ? turfs.find((t) => t.id === id) : undefined);
   // null = closed, undefined game = creating
   const [editing, setEditing] = useState<{ game?: Game } | null>(null);
   const [pickingTeams, setPickingTeams] = useState<Game | null>(null);
@@ -30,6 +33,7 @@ export function GamesPage() {
     setPickingTeams(null);
     void upcoming.reload();
     void past.reload();
+    void directory.reload(); // play counts change
   };
 
   const renderList = (list: ReturnType<typeof useLoad<Game[]>>, empty: string) => {
@@ -44,6 +48,7 @@ export function GamesPage() {
             game={game}
             nameOf={nameOf}
             userOf={userOf}
+            turf={turfOf(game.turfId)}
             highlighted={game.id === gameId}
             onEdit={canManage ? () => setEditing({ game }) : undefined}
             onPickTeams={canManage ? () => setPickingTeams(game) : undefined}
@@ -75,7 +80,14 @@ export function GamesPage() {
       </Box>
 
       {editing && (
-        <GameFormDialog game={editing.game} users={users} onClose={() => setEditing(null)} onSaved={onSaved} />
+        <GameFormDialog
+          game={editing.game}
+          users={users}
+          turfs={turfs}
+          onTurfAdded={() => void directory.reload()}
+          onClose={() => setEditing(null)}
+          onSaved={onSaved}
+        />
       )}
       {pickingTeams && (
         <TeamPickerDialog game={pickingTeams} userOf={userOf} onClose={() => setPickingTeams(null)} onSaved={onSaved} />

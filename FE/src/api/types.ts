@@ -91,6 +91,8 @@ export interface Game {
   timeFrom: string;
   timeTo: string;
   location: string;
+  /** Directory turf this game is linked to, if any */
+  turfId: string | null;
   players: string[];
   /** Blue */
   team1: string[];
@@ -107,9 +109,54 @@ export interface GameInput {
   timeFrom: string;
   timeTo: string;
   location: string;
+  /** Directory turf; when set, the server copies its name into `location` */
+  turfId?: string | null;
   /** The squad; teams are picked from it, possibly later */
   players: string[];
   team1: string[];
   team2: string[];
   score: Score | null;
+}
+
+export type EntryKind = 'turf' | 'medical';
+
+export const SPECIALTIES = ['Physio', 'Sports doctor', 'Orthopaedic', 'Hospital', 'Clinic', 'Other'] as const;
+export type Specialty = (typeof SPECIALTIES)[number];
+
+export interface DirectoryEntry {
+  id: string;
+  kind: EntryKind;
+  name: string;
+  area: string | null;
+  mapsUrl: string | null;
+  phone: string | null;
+  notes: string | null;
+  format: string | null;
+  price: string | null;
+  upiId: string | null;
+  upiName: string | null;
+  specialty: Specialty | null;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Turf extends DirectoryEntry {
+  playCount: number;
+  lastPlayed: string | null;
+}
+
+export interface Directory {
+  turfs: Turf[];
+  medical: DirectoryEntry[];
+}
+
+/** Editable fields; empty strings are treated as "not set" by the API */
+export type DirectoryInput = { kind: EntryKind; name: string } & Partial<
+  Record<'area' | 'mapsUrl' | 'phone' | 'notes' | 'format' | 'price' | 'upiId' | 'upiName' | 'specialty', string>
+>;
+
+export interface UnlinkedLocation {
+  location: string;
+  count: number;
 }
