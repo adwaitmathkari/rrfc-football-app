@@ -31,5 +31,6 @@ export async function shareToWhatsApp(text: string): Promise<void> {
       if ((err as Error).name === 'AbortError') return;
     }
   }
-  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+  // Not wa.me: its redirect turns every emoji into "�"
+  window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
 }
