@@ -11,6 +11,8 @@ const FETCH_TIMEOUT_MS = 5_000;
 const SCHEDULE_TTL_MS = 5 * 60_000;
 // While a club is playing, refresh often enough for the score to feel live
 const LIVE_TTL_MS = 60_000;
+// After ESPN fails for a key, don't ask again for this long; serve the last copy (or fail fast) meanwhile
+const FAILURE_BACKOFF_MS = 60_000;
 const CATALOG_TTL_MS = 24 * 60 * 60_000;
 
 /** Clubs can be picked from these leagues; their cup and European games show up too. */
@@ -59,6 +61,7 @@ export interface Match {
 class Cache<T> {
   private entries = new Map<string, { at: number; value: T }>();
   private inflight = new Map<string, Promise<T>>();
+  private failedAt = new Map<string, number>();
 
   /** `ttlFor` lets a value choose a shorter life, e.g. a schedule with a game in progress. */
   constructor(
@@ -66,10 +69,17 @@ class Cache<T> {
     private readonly ttlFor: (value: T) => number = () => ttlMs,
   ) {}
 
-  /** Fresh value, else refetch; if the refetch fails, a stale value beats an error. */
+  /**
+   * Fresh value, else refetch; if the refetch fails, a stale value beats an error.
+   * A recent failure isn't retried straight away, so an ESPN outage can't make every request wait on timeouts.
+   */
   async get(key: string, load: () => Promise<T>): Promise<T> {
     const hit = this.entries.get(key);
     if (hit && Date.now() - hit.at < this.ttlFor(hit.value)) return hit.value;
+    if (Date.now() - (this.failedAt.get(key) ?? 0) < FAILURE_BACKOFF_MS) {
+      if (hit) return hit.value;
+      throw new Error(`ESPN failed recently for ${key}; not retrying yet`);
+    }
     let pending = this.inflight.get(key);
     if (!pending) {
       pending = load().finally(() => this.inflight.delete(key));
@@ -78,8 +88,10 @@ class Cache<T> {
     try {
       const value = await pending;
       this.entries.set(key, { at: Date.now(), value });
+      this.failedAt.delete(key);
       return value;
     } catch (err) {
+      this.failedAt.set(key, Date.now());
       if (hit) return hit.value;
       throw err;
     }
@@ -114,7 +126,10 @@ interface EspnEvent {
   seasonType?: { name?: string };
   competitions?: {
     competitors?: EspnCompetitor[];
-    status?: { displayClock?: string; type?: { state?: string; shortDetail?: string; description?: string } };
+    status?: {
+      displayClock?: string;
+      type?: { state?: string; completed?: boolean; shortDetail?: string; description?: string };
+    };
   }[];
 }
 interface EspnScheduleResponse {
@@ -178,7 +193,8 @@ function toMatch(e: EspnEvent): Match | null {
     id: c.team.id,
     name: c.team.displayName,
     shortName: c.team.shortDisplayName ?? c.team.displayName,
-    score: state === 'pre' ? null : scoreOf(c),
+    // Postponed and abandoned games end up "post" without being completed; their 0–0 isn't a result
+    score: state === 'in' || (state === 'post' && comp.status?.type?.completed !== false) ? scoreOf(c) : null,
     winner: c.winner ?? false,
   });
   const round = e.seasonType?.name ?? null;
