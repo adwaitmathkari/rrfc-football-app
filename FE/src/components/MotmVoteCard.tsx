@@ -78,7 +78,7 @@ export function MotmVoteCard({ game, userId, nameOf, onVoted }: Props) {
                     value={id}
                     control={<Radio size="small" />}
                     label={<TeamChip team={teamOf(game, id)} label={nameOf(id)} sx={{ cursor: 'pointer' }} />}
-                    sx={{ my: 0.25 }}
+                    sx={{ my: 0.25, mr: 0, minWidth: 0, maxWidth: '100%', '& .MuiFormControlLabel-label': { minWidth: 0 } }}
                   />
                 ))}
               </RadioGroup>

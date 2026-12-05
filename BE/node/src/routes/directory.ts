@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { type Request, Router } from 'express';
 import { currentUser, isAdminRole, requireAdmin } from '../auth/middleware.js';
-import { HttpError } from '../errors.js';
+import { checkIdParam, HttpError } from '../errors.js';
 import {
   type DirectoryEntry,
   addAliases,
@@ -17,6 +17,7 @@ import { gameEndsAt, nowIso } from '../time.js';
 import { directoryEntrySchema, linkLocationsSchema } from '../validation.js';
 
 export const directoryRouter = Router();
+directoryRouter.param('id', checkIdParam);
 
 /** Points the given games at the turf (and its current name), a few writes at a time. */
 async function linkGames(games: { id: string }[], turf: Pick<DirectoryEntry, 'id' | 'name'>): Promise<void> {

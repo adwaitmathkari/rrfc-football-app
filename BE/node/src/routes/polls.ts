@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { currentUser, requireAdmin } from '../auth/middleware.js';
-import { HttpError } from '../errors.js';
+import { checkIdParam, HttpError } from '../errors.js';
 import { type Poll, createPoll, findPollById, listPolls, recordVote, toPollDto } from '../repositories/polls.js';
 import { nowIso } from '../time.js';
 import { createPollSchema, voteSchema } from '../validation.js';
 
 export const pollsRouter = Router();
+pollsRouter.param('id', checkIdParam);
 
 pollsRouter.get('/', async (req, res) => {
   const { userId } = currentUser(req);

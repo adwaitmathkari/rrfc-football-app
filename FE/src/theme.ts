@@ -103,6 +103,8 @@ export const theme = createTheme({
         ':root.dark': SCHEME_VARS.dark,
         body: {
           WebkitFontSmoothing: 'antialiased',
+          // Long unbroken text (a pasted link, a 50-letter name) wraps instead of pushing the page sideways
+          overflowWrap: 'break-word',
           minHeight: '100vh',
         },
         // Slowly drifting gradient in the crest colours, so the glass always has something to frost.
