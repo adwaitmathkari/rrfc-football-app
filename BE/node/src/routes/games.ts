@@ -2,13 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { currentUser, requireAdmin } from '../auth/middleware.js';
 import { HttpError } from '../errors.js';
-import { type Game, findGameById, hasScore, listGames, saveGameWithStats, toGameDto } from '../repositories/games.js';
+import { type Game, deleteGameWithStats, findGameById, hasScore, listGames, saveGameWithStats, toGameDto } from '../repositories/games.js';
 import { findEntryById } from '../repositories/directory.js';
 import {
   MOTM_LATEST_START_MS,
   MOTM_OPEN_MS,
   type MotmVote,
   castMotmVote,
+  deleteMotmVote,
   findMotmVote,
   listMotmVotes,
   openMotmVote,
@@ -141,6 +142,15 @@ gamesRouter.put('/:id', requireAdmin, async (req, res) => {
   });
   await saveGameWithStats(game, previous).catch(rethrowConflict);
   res.json(withMotm(game, await syncMotm(game, squad, existing, previous), currentUser(req).userId));
+});
+
+/** Deletes a game (admins). Its result comes off everyone's stats and its Man of the Match vote goes too. */
+gamesRouter.delete('/:id', requireAdmin, async (req, res) => {
+  const game = await findGameById(String(req.params.id));
+  if (!game) throw new HttpError(404, 'Game not found');
+  await deleteGameWithStats(game).catch(rethrowConflict);
+  await deleteMotmVote(game.id).catch((err) => console.error('Could not delete the MOTM vote for game', game.id, err));
+  res.status(204).end();
 });
 
 /** Anonymous Man of the Match vote: squad members only, one vote each, not for yourself, within 24 hours. */
