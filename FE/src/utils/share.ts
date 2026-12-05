@@ -1,17 +1,15 @@
 import type { Game } from '../api/types';
-import { formatDate } from './format';
+import { formatDate, teamsComplete } from './format';
 
 /** WhatsApp-formatted game summary (*bold* is WhatsApp markup). */
 export function gameShareText(game: Game, nameOf: (userId: string) => string, link: string): string {
   const team = (ids: string[]) => ids.map(nameOf).join(', ');
-  const lines = [
-    '⚽ *RRFC game*',
-    `📅 ${formatDate(game.date)} · ${game.timeFrom}–${game.timeTo}`,
-    `📍 ${game.location}`,
-    '',
-    `🔵 *Blue (${game.team1.length})*: ${team(game.team1)}`,
-    `⚪ *White (${game.team2.length})*: ${team(game.team2)}`,
-  ];
+  const lines = ['⚽ *RRFC game*', `📅 ${formatDate(game.date)} · ${game.timeFrom}–${game.timeTo}`, `📍 ${game.location}`, ''];
+  if (teamsComplete(game)) {
+    lines.push(`🔵 *Blue (${game.team1.length})*: ${team(game.team1)}`, `⚪ *White (${game.team2.length})*: ${team(game.team2)}`);
+  } else {
+    lines.push(`👥 *Squad (${game.players.length})*: ${team(game.players)}`, '_Teams to be picked_');
+  }
   if (game.score) lines.push('', `🏁 *Final*: Blue ${game.score.team1} – ${game.score.team2} White`);
   lines.push('', link);
   return lines.join('\n');

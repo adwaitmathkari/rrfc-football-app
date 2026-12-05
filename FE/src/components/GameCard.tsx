@@ -1,4 +1,5 @@
 import EditIcon from '@mui/icons-material/Edit';
+import GroupsIcon from '@mui/icons-material/Groups';
 import PlaceIcon from '@mui/icons-material/Place';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import {
@@ -13,20 +14,25 @@ import {
   useMediaQuery,
 } from '@mui/material';
 import { type ReactNode, useEffect, useRef } from 'react';
-import type { Game } from '../api/types';
-import { formatDate } from '../utils/format';
+import type { Game, PublicUser } from '../api/types';
+import { formatDate, type Team, teamsComplete } from '../utils/format';
 import { gameShareText, shareToWhatsApp } from '../utils/share';
+import { PositionDot } from './PositionBadges';
 import { TeamChip } from './TeamChip';
 
 interface Props {
   game: Game;
   nameOf: (userId: string) => string;
+  userOf: (userId: string) => PublicUser | undefined;
   highlighted?: boolean;
   onEdit?: () => void;
+  onPickTeams?: () => void;
 }
 
-export function GameCard({ game, nameOf, highlighted = false, onEdit }: Props) {
+export function GameCard({ game, nameOf, userOf, highlighted = false, onEdit, onPickTeams }: Props) {
   const ref = useRef<HTMLDivElement>(null);
+  const teamsPicked = teamsComplete(game);
+  const unassigned = game.players.filter((id) => !game.team1.includes(id) && !game.team2.includes(id));
 
   useEffect(() => {
     if (highlighted) ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -60,6 +66,7 @@ export function GameCard({ game, nameOf, highlighted = false, onEdit }: Props) {
                 color="success"
                 onClick={() => shareToWhatsApp(gameShareText(game, nameOf, `${window.location.origin}/games/${game.id}`))}
               />
+              {onPickTeams && <CardAction label="Teams" icon={<GroupsIcon />} onClick={onPickTeams} />}
               {onEdit && <CardAction label="Edit" icon={<EditIcon />} onClick={onEdit} />}
             </Stack>
           </Stack>
@@ -76,10 +83,34 @@ export function GameCard({ game, nameOf, highlighted = false, onEdit }: Props) {
             )}
           </Typography>
 
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-            <TeamList title="Blue" team="blue" ids={game.team1} nameOf={nameOf} />
-            <TeamList title="White" team="white" ids={game.team2} nameOf={nameOf} />
-          </Stack>
+          {(game.team1.length > 0 || game.team2.length > 0) && (
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+              <TeamList title="Blue" team="blue" ids={game.team1} nameOf={nameOf} userOf={userOf} />
+              <TeamList title="White" team="white" ids={game.team2} nameOf={nameOf} userOf={userOf} />
+            </Stack>
+          )}
+
+          {!teamsPicked && (
+            <Box>
+              <TeamList
+                title={game.team1.length + game.team2.length > 0 ? 'Not on a team yet' : 'Squad'}
+                team={null}
+                ids={unassigned}
+                nameOf={nameOf}
+                userOf={userOf}
+              />
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mt: 1 }}>
+                <Typography variant="body2" color="text.secondary">
+                  {unassigned.length < game.players.length ? 'Teams partly picked.' : 'Teams not picked yet.'}
+                </Typography>
+                {onPickTeams && (
+                  <Button size="small" variant="contained" startIcon={<GroupsIcon />} onClick={onPickTeams}>
+                    Pick teams
+                  </Button>
+                )}
+              </Stack>
+            </Box>
+          )}
         </Stack>
       </CardContent>
     </Card>
@@ -109,21 +140,32 @@ function CardAction({ label, icon, color = 'primary', onClick }: CardActionProps
 
 interface TeamListProps {
   title: string;
-  team: 'blue' | 'white';
+  team: Team | null;
   ids: string[];
   nameOf: (userId: string) => string;
+  userOf: (userId: string) => PublicUser | undefined;
 }
 
-function TeamList({ title, team, ids, nameOf }: TeamListProps) {
+/** Player chips with each player's main position as a small dot. */
+function TeamList({ title, team, ids, nameOf, userOf }: TeamListProps) {
   return (
     <Box sx={{ flex: 1 }}>
       <Typography variant="subtitle2" gutterBottom>
         {title} ({ids.length})
       </Typography>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-        {ids.map((id) => (
-          <TeamChip key={id} team={team} label={nameOf(id)} />
-        ))}
+        {ids.map((id) => {
+          const main = userOf(id)?.positions[0];
+          return (
+            <TeamChip
+              key={id}
+              team={team}
+              label={nameOf(id)}
+              icon={main ? <PositionDot position={main} main={false} /> : undefined}
+              sx={{ '& .MuiChip-icon': { ml: '3px' } }}
+            />
+          );
+        })}
       </Box>
     </Box>
   );

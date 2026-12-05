@@ -23,7 +23,19 @@ export const loginSchema = z.object({
   password: z.string().min(1),
 });
 
-export const updateProfileSchema = z.object({ name: nameSchema });
+export const POSITIONS = ['GK', 'DEF', 'MID', 'ATT'] as const;
+
+/** Positions the player plays, most preferred first. Omitted positions are ones they don't play. */
+const positionsSchema = z
+  .array(z.enum(POSITIONS))
+  .max(POSITIONS.length)
+  .refine((p) => new Set(p).size === p.length, 'must not repeat a position');
+
+export const updateProfileSchema = z
+  .object({ name: nameSchema.optional(), positions: positionsSchema.optional() })
+  .refine((p) => p.name !== undefined || p.positions !== undefined, 'name or positions is required');
+
+export const updatePositionsSchema = z.object({ positions: positionsSchema });
 
 export const createGuestSchema = z.object({ name: nameSchema });
 
@@ -50,23 +62,38 @@ const isRealDate = (d: string) => {
   const t = Date.parse(`${d}T00:00:00Z`);
   return !Number.isNaN(t) && new Date(t).toISOString().startsWith(d);
 };
-const userIds = z.array(z.string().min(1).max(64)).min(1).max(20);
+const userId = z.string().min(1).max(64);
 const goals = z.number().int().min(0).max(99);
+const unique = (ids: string[]) => new Set(ids).size === ids.length;
 
+/**
+ * A game has a squad (`players`) and, once picked, teams drawn from that squad.
+ * Teams can be empty or partial while being picked; a score needs everyone assigned.
+ * `players` may be omitted by older clients, in which case the squad is team1 + team2.
+ */
 export const gameSchema = z
   .object({
     date: z.string().regex(DATE, 'must be YYYY-MM-DD').refine(isRealDate, 'is not a valid date'),
     timeFrom: z.string().regex(TIME, 'must be HH:mm'),
     timeTo: z.string().regex(TIME, 'must be HH:mm'),
     location: z.string().trim().min(1).max(100),
-    team1: userIds,
-    team2: userIds,
+    players: z.array(userId).max(40).optional(),
+    team1: z.array(userId).max(20).default([]),
+    team2: z.array(userId).max(20).default([]),
     score: z.object({ team1: goals, team2: goals }).nullable().optional(),
   })
+  .transform((g) => ({ ...g, players: g.players ?? [...g.team1, ...g.team2] }))
   .refine((g) => g.timeTo > g.timeFrom, { message: 'must be after timeFrom', path: ['timeTo'] })
-  .refine((g) => new Set([...g.team1, ...g.team2]).size === g.team1.length + g.team2.length, {
-    message: 'a player can only be picked once',
+  .refine((g) => g.players.length >= 2, { message: 'needs at least 2 players', path: ['players'] })
+  .refine((g) => unique(g.players), { message: 'a player can only be listed once', path: ['players'] })
+  .refine((g) => unique([...g.team1, ...g.team2]), { message: 'a player can only be picked once', path: ['team1'] })
+  .refine((g) => [...g.team1, ...g.team2].every((id) => g.players.includes(id)), {
+    message: 'team players must be in the squad',
     path: ['team1'],
-  });
+  })
+  .refine(
+    (g) => !g.score || (g.team1.length > 0 && g.team2.length > 0 && g.team1.length + g.team2.length === g.players.length),
+    { message: 'pick teams for every player before entering a score', path: ['score'] },
+  );
 
 export type GameInput = z.infer<typeof gameSchema>;

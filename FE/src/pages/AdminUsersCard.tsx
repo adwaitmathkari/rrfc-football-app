@@ -1,4 +1,5 @@
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
+import EditIcon from '@mui/icons-material/Edit';
 import PersonAddIcon from '@mui/icons-material/PersonAdd';
 import {
   Alert,
@@ -26,7 +27,9 @@ import {
 } from '@mui/material';
 import { type FormEvent, useState } from 'react';
 import { api } from '../api/endpoints';
-import type { User } from '../api/types';
+import type { Position, User } from '../api/types';
+import { PositionBadges } from '../components/PositionBadges';
+import { PositionsEditor } from '../components/PositionsEditor';
 import { useAuth } from '../context/AuthContext';
 import { useLoad } from '../hooks/useLoad';
 import { errorMessage } from '../utils/format';
@@ -42,6 +45,7 @@ export function AdminUsersCard() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [addingGuest, setAddingGuest] = useState(false);
   const [deletingUser, setDeletingUser] = useState<User | null>(null);
+  const [positionsUser, setPositionsUser] = useState<User | null>(null);
 
   const remove = async (user: User) => {
     setDeletingUser(null);
@@ -94,6 +98,7 @@ export function AdminUsersCard() {
                   <TableCell>Name</TableCell>
                   <TableCell>Email</TableCell>
                   <TableCell>Phone</TableCell>
+                  <TableCell>Positions</TableCell>
                   <TableCell>Role</TableCell>
                   <TableCell>Status</TableCell>
                   <TableCell align="right" />
@@ -108,6 +113,17 @@ export function AdminUsersCard() {
                     </TableCell>
                     <TableCell>{u.email ?? '—'}</TableCell>
                     <TableCell>{u.phone ?? '—'}</TableCell>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                      <PositionBadges positions={u.positions} />
+                      <IconButton
+                        size="small"
+                        aria-label={`Edit positions for ${u.name}`}
+                        onClick={() => setPositionsUser(u)}
+                        sx={{ ml: 0.5 }}
+                      >
+                        <EditIcon fontSize="small" />
+                      </IconButton>
+                    </TableCell>
                     <TableCell>
                       {u.role}
                       {superAdmin && !u.guest && u.role !== 'superadmin' && u.id !== me?.id && (
@@ -190,6 +206,17 @@ export function AdminUsersCard() {
         </DialogActions>
       </Dialog>
 
+      {positionsUser && (
+        <PositionsDialog
+          user={positionsUser}
+          onClose={() => setPositionsUser(null)}
+          onSaved={() => {
+            setPositionsUser(null);
+            void reload();
+          }}
+        />
+      )}
+
       <AddGuestDialog
         open={addingGuest}
         onClose={() => setAddingGuest(false)}
@@ -199,6 +226,44 @@ export function AdminUsersCard() {
         }}
       />
     </Card>
+  );
+}
+
+/** Rendered only while open, so the draft starts from the user's current positions. */
+function PositionsDialog({ user, onClose, onSaved }: { user: User; onClose: () => void; onSaved: () => void }) {
+  const [draft, setDraft] = useState<Position[]>(user.positions);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      await api.setPositions(user.id, draft);
+      onSaved();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open onClose={onClose} fullWidth maxWidth="xs">
+      <DialogTitle>Positions for {user.name}</DialogTitle>
+      <DialogContent>
+        <Stack spacing={2} sx={{ pt: 1 }}>
+          {error && <Alert severity="error">{error}</Alert>}
+          <PositionsEditor value={draft} onChange={setDraft} />
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>Cancel</Button>
+        <Button variant="contained" onClick={save} disabled={saving}>
+          Save
+        </Button>
+      </DialogActions>
+    </Dialog>
   );
 }
 

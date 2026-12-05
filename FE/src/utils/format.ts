@@ -17,7 +17,11 @@ export const formatDateTime = (iso: string): string =>
 export type Team = 'blue' | 'white';
 export type Outcome = 'W' | 'L' | 'D';
 
-export const teamOf = (game: Game, userId: string): Team | null =>
+/** True once every squad player is on Blue or White and both teams have someone. */
+export const teamsComplete = (g: Pick<Game, 'players' | 'team1' | 'team2'>): boolean =>
+  g.team1.length > 0 && g.team2.length > 0 && g.team1.length + g.team2.length === g.players.length;
+
+export const teamOf =(game: Game, userId: string): Team | null =>
   game.team1.includes(userId) ? 'blue' : game.team2.includes(userId) ? 'white' : null;
 
 export function outcomeFor(game: Game, userId: string): Outcome | null {

@@ -14,13 +14,15 @@ import {
   Paper,
   Stack,
   TextField,
+  type Theme,
   Typography,
+  useMediaQuery,
 } from '@mui/material';
 import { type FormEvent, useMemo, useState } from 'react';
 import { api } from '../api/endpoints';
 import type { Game, PublicUser } from '../api/types';
-import { errorMessage, type Team } from '../utils/format';
-import { TeamChip } from './TeamChip';
+import { errorMessage, teamsComplete } from '../utils/format';
+import { PositionBadges } from './PositionBadges';
 
 const MAX_PLAYERS = 40;
 
@@ -32,21 +34,17 @@ interface Props {
   onSaved: (game: Game) => void;
 }
 
-function initialTeams(game?: Game): Record<string, Team> {
-  const teams: Record<string, Team> = {};
-  game?.team1.forEach((id) => (teams[id] = 'blue'));
-  game?.team2.forEach((id) => (teams[id] = 'white'));
-  return teams;
-}
-
-/** Rendered only while open, so state starts fresh for each game. */
+/**
+ * Game details and squad. Teams are picked separately (TeamPickerDialog); the score can only be
+ * entered once every squad player is on a team. Rendered only while open, so state starts fresh.
+ */
 export function GameFormDialog({ game, users, onClose, onSaved }: Props) {
+  const fullScreen = useMediaQuery((theme: Theme) => theme.breakpoints.down('sm'));
   const [date, setDate] = useState(game?.date ?? '');
   const [timeFrom, setTimeFrom] = useState(game?.timeFrom ?? '');
   const [timeTo, setTimeTo] = useState(game?.timeTo ?? '');
   const [location, setLocation] = useState(game?.location ?? '');
   const [selected, setSelected] = useState<string[]>(game?.players ?? []);
-  const [teams, setTeams] = useState<Record<string, Team>>(() => initialTeams(game));
   const [scoreBlue, setScoreBlue] = useState(game?.score ? String(game.score.team1) : '');
   const [scoreWhite, setScoreWhite] = useState(game?.score ? String(game.score.team2) : '');
   const [error, setError] = useState<string | null>(null);
@@ -57,31 +55,23 @@ export function GameFormDialog({ game, users, onClose, onSaved }: Props) {
     () => users.filter((u) => u.status === 'active' || game?.players.includes(u.id)),
     [users, game],
   );
-  const nameOf = (id: string) => users.find((u) => u.id === id)?.name ?? 'Unknown player';
 
-  const blue = selected.filter((id) => teams[id] === 'blue');
-  const white = selected.filter((id) => teams[id] === 'white');
-  const unassigned = selected.length - blue.length - white.length;
+  // Removing someone from the squad also takes them off their team
+  const team1 = (game?.team1 ?? []).filter((id) => selected.includes(id));
+  const team2 = (game?.team2 ?? []).filter((id) => selected.includes(id));
+  const canScore = teamsComplete({ players: selected, team1, team2 });
   const hasScore = scoreBlue !== '' || scoreWhite !== '';
 
   const problems: string[] = [];
   if (selected.length < 2) problems.push('Select at least 2 players.');
-  if (unassigned > 0) problems.push('Assign every selected player to Blue or White.');
-  if (unassigned === 0 && (blue.length === 0 || white.length === 0)) problems.push('Each team needs at least 1 player.');
   if (timeFrom && timeTo && timeTo <= timeFrom) problems.push('End time must be after start time.');
+  if (hasScore && !canScore) problems.push('Pick teams for every player before entering a score.');
   if (hasScore && (scoreBlue === '' || scoreWhite === '')) problems.push('Enter both scores or neither.');
 
   const togglePlayer = (id: string) => {
-    if (selected.includes(id)) {
-      setSelected((s) => s.filter((x) => x !== id));
-      setTeams(({ [id]: _removed, ...rest }) => rest);
-    } else if (selected.length < MAX_PLAYERS) {
-      setSelected((s) => [...s, id]);
-    }
+    if (selected.includes(id)) setSelected((s) => s.filter((x) => x !== id));
+    else if (selected.length < MAX_PLAYERS) setSelected((s) => [...s, id]);
   };
-
-  // Unassigned -> Blue -> White -> Blue ...
-  const toggleTeam = (id: string) => setTeams((t) => ({ ...t, [id]: t[id] === 'blue' ? 'white' : 'blue' }));
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -93,8 +83,9 @@ export function GameFormDialog({ game, users, onClose, onSaved }: Props) {
       timeFrom,
       timeTo,
       location: location.trim(),
-      team1: blue,
-      team2: white,
+      players: selected,
+      team1,
+      team2,
       score: hasScore ? { team1: Number(scoreBlue), team2: Number(scoreWhite) } : null,
     };
     try {
@@ -107,105 +98,105 @@ export function GameFormDialog({ game, users, onClose, onSaved }: Props) {
   };
 
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="md">
+    <Dialog open onClose={onClose} fullWidth maxWidth="sm" fullScreen={fullScreen}>
       <form onSubmit={submit}>
         <DialogTitle>{game ? 'Edit game' : 'New game'}</DialogTitle>
         <DialogContent>
           <Stack spacing={3} sx={{ pt: 1 }}>
             {error && <Alert severity="error">{error}</Alert>}
 
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-              <TextField
-                label="Date"
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                slotProps={{ inputLabel: { shrink: true } }}
-                required
-              />
-              <TextField
-                label="From"
-                type="time"
-                value={timeFrom}
-                onChange={(e) => setTimeFrom(e.target.value)}
-                slotProps={{ inputLabel: { shrink: true } }}
-                required
-              />
-              <TextField
-                label="To"
-                type="time"
-                value={timeTo}
-                onChange={(e) => setTimeTo(e.target.value)}
-                slotProps={{ inputLabel: { shrink: true } }}
-                required
-              />
+            <Stack spacing={2}>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                <TextField
+                  label="Date"
+                  type="date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  slotProps={{ inputLabel: { shrink: true } }}
+                  sx={{ flex: 1 }}
+                  required
+                />
+                <Stack direction="row" spacing={2} sx={{ flex: 1 }}>
+                  <TextField
+                    label="From"
+                    type="time"
+                    value={timeFrom}
+                    onChange={(e) => setTimeFrom(e.target.value)}
+                    slotProps={{ inputLabel: { shrink: true } }}
+                    sx={{ flex: 1 }}
+                    required
+                  />
+                  <TextField
+                    label="To"
+                    type="time"
+                    value={timeTo}
+                    onChange={(e) => setTimeTo(e.target.value)}
+                    slotProps={{ inputLabel: { shrink: true } }}
+                    sx={{ flex: 1 }}
+                    required
+                  />
+                </Stack>
+              </Stack>
               <TextField
                 label="Location"
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 slotProps={{ htmlInput: { maxLength: 100 } }}
-                sx={{ flex: 1 }}
                 required
               />
             </Stack>
 
-            <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
-              <Box sx={{ flex: 1 }}>
-                <Typography variant="subtitle1">1. Select players ({selected.length})</Typography>
-                <Paper variant="outlined" sx={{ maxHeight: 320, overflow: 'auto' }}>
-                  <List dense disablePadding>
-                    {selectable.map((u) => (
-                      <ListItemButton key={u.id} onClick={() => togglePlayer(u.id)}>
-                        <ListItemIcon>
-                          <Checkbox edge="start" checked={selected.includes(u.id)} tabIndex={-1} disableRipple />
-                        </ListItemIcon>
-                        <ListItemText primary={u.name} secondary={u.guest ? 'Guest' : undefined} />
-                      </ListItemButton>
-                    ))}
-                  </List>
-                </Paper>
-              </Box>
-
-              <Box sx={{ flex: 1 }}>
-                <Typography variant="subtitle1">2. Pick teams</Typography>
-                <Typography variant="body2" color="text.secondary" gutterBottom>
-                  Click a player to toggle between Blue and White.
-                </Typography>
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, minHeight: 40 }}>
-                  {selected.map((id) => (
-                    <TeamChip key={id} team={teams[id] ?? null} label={nameOf(id)} onClick={() => toggleTeam(id)} />
-                  ))}
-                </Box>
-                <Typography variant="body2" sx={{ mt: 1 }}>
-                  Blue: {blue.length} · White: {white.length}
-                  {unassigned > 0 && ` · Unassigned: ${unassigned}`}
-                </Typography>
-              </Box>
-            </Stack>
-
             <Box>
-              <Typography variant="subtitle1" gutterBottom>
-                3. Score (optional — enter after the game)
+              <Typography variant="subtitle1">Squad ({selected.length})</Typography>
+              <Typography variant="body2" color="text.secondary" gutterBottom>
+                Who's playing. Pick Blue and White teams afterwards from the game card.
               </Typography>
-              <Stack direction="row" spacing={2}>
-                <TextField
-                  label="Blue"
-                  type="number"
-                  value={scoreBlue}
-                  onChange={(e) => setScoreBlue(e.target.value)}
-                  slotProps={{ htmlInput: { min: 0, max: 99 } }}
-                  sx={{ width: 120 }}
-                />
-                <TextField
-                  label="White"
-                  type="number"
-                  value={scoreWhite}
-                  onChange={(e) => setScoreWhite(e.target.value)}
-                  slotProps={{ htmlInput: { min: 0, max: 99 } }}
-                  sx={{ width: 120 }}
-                />
-              </Stack>
+              <Paper variant="outlined" sx={{ maxHeight: 320, overflow: 'auto' }}>
+                <List dense disablePadding>
+                  {selectable.map((u) => (
+                    <ListItemButton key={u.id} onClick={() => togglePlayer(u.id)}>
+                      <ListItemIcon>
+                        <Checkbox edge="start" checked={selected.includes(u.id)} tabIndex={-1} disableRipple />
+                      </ListItemIcon>
+                      <ListItemText primary={u.name} secondary={u.guest ? 'Guest' : undefined} />
+                      <PositionBadges positions={u.positions} />
+                    </ListItemButton>
+                  ))}
+                </List>
+              </Paper>
             </Box>
+
+            {game && (
+              <Box>
+                <Typography variant="subtitle1" gutterBottom>
+                  Score (after the game)
+                </Typography>
+                {canScore ? (
+                  <Stack direction="row" spacing={2}>
+                    <TextField
+                      label="Blue"
+                      type="number"
+                      value={scoreBlue}
+                      onChange={(e) => setScoreBlue(e.target.value)}
+                      slotProps={{ htmlInput: { min: 0, max: 99 } }}
+                      sx={{ width: 120 }}
+                    />
+                    <TextField
+                      label="White"
+                      type="number"
+                      value={scoreWhite}
+                      onChange={(e) => setScoreWhite(e.target.value)}
+                      slotProps={{ htmlInput: { min: 0, max: 99 } }}
+                      sx={{ width: 120 }}
+                    />
+                  </Stack>
+                ) : (
+                  <Typography variant="body2" color="text.secondary">
+                    Pick teams for every squad player first.
+                  </Typography>
+                )}
+              </Box>
+            )}
 
             {problems.length > 0 && (
               <Alert severity="warning">
