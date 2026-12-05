@@ -93,7 +93,7 @@ export function GamesPage() {
         />
       )}
       {pickingTeams && (
-        <TeamPickerDialog game={pickingTeams} userOf={userOf} form={form} onClose={() => setPickingTeams(null)} onSaved={onSaved} />
+        <TeamPickerDialog game={pickingTeams} userOf={userOf} form={form} past={past.data ?? []} onClose={() => setPickingTeams(null)} onSaved={onSaved} />
       )}
     </Stack>
   );
