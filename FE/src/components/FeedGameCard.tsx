@@ -7,6 +7,7 @@ import type { DirectoryEntry, Game } from '../api/types';
 import { outcomeFor, relativeDay, teamOf, teamsComplete } from '../utils/format';
 import { gameShareText, shareToWhatsApp } from '../utils/share';
 import { MotmLine } from './MotmVoteCard';
+import { RematchChip } from './RematchChip';
 
 interface Props {
   game: Game;
@@ -40,6 +41,7 @@ export function FeedGameCard({ game, userId, nameOf, turf }: Props) {
             <Typography variant="caption" color="text.secondary" noWrap>
               {relativeDay(new Date(`${game.date}T00:00:00`))} · {game.timeFrom}–{game.timeTo}
             </Typography>
+            {game.rematchOf && <RematchChip rematchOf={game.rematchOf} compact />}
           </Stack>
           {game.score ? (
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center', my: 0.25 }}>
