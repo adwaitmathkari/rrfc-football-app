@@ -6,7 +6,6 @@ import { mapsLink } from './upi';
 export function gameShareText(
   game: Game,
   nameOf: (userId: string) => string,
-  link: string,
   turf?: DirectoryEntry,
 ): string {
   const team = (ids: string[]) => ids.map(nameOf).join(', ');
@@ -21,7 +20,6 @@ export function gameShareText(
   }
   if (game.score) lines.push('', `🏁 *Final*: Blue ${game.score.team1} – ${game.score.team2} White`);
   if (turf?.upiId) lines.push('', `💸 Pay: ${turf.upiId}${turf.price ? ` (${turf.price})` : ''}`);
-  lines.push('', link);
   return lines.join('\n');
 }
 

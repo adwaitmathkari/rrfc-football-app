@@ -66,7 +66,7 @@ export function FeedGameCard({ game, userId, nameOf, turf }: Props) {
               color="success"
               aria-label="Share to WhatsApp"
               onClick={() =>
-                shareToWhatsApp(gameShareText(game, nameOf, `${window.location.origin}/games/${game.id}`, turf))
+                shareToWhatsApp(gameShareText(game, nameOf, turf))
               }
             >
               <WhatsAppIcon />
