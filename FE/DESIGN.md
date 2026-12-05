@@ -20,7 +20,8 @@ polished phone app, not an admin console.
 | Ink | `#16161a` / 60% | Body text / secondary text |
 
 The page background is a slowly drifting gradient of crest-colour glows (orange, red, navy, and a
-warm peach) over cream. It moves with `transform` only and stops for reduced motion. Never put
+warm peach) over cream. It drifts only on computers (on phones it stays still, since moving it would
+make every glass panel re-blur each frame) and never for reduced motion. Never put
 glass on a plain flat colour: the blur needs something behind it to read as glass. No logo
 wallpaper.
 
