@@ -29,7 +29,7 @@ Three strengths, all from `glass()` in `src/theme.ts`:
 
 - **Panel** (cards): white at 62%, `blur(20px) saturate(180%)`, 1px white hairline at 70%, soft
   shadow. Most surfaces.
-- **Bar** (top bar, bottom tabs): white at 70%, stronger blur. Stays readable over scrolling content.
+- **Bar** (top bar, floating tab bar): white at 70%, stronger blur. Stays readable over scrolling content.
 - **Sheet** (dialogs, menus, dropdowns): white at 88%. Forms and lists need near-solid backing.
 
 Rules:
@@ -50,6 +50,13 @@ caps-style overlines in secondary text.
 - Cards and dialogs: 20px corners. Inputs: 12px. Buttons and chips: fully rounded pills.
 - MUI's 8px spacing grid; card content 16–20px padding.
 - Buttons don't cast shadows; elevation comes from the glass, not from drop shadows.
+
+## Navigation
+
+One floating tab bar (Home, Games, Stats, Me) on every screen size: a frosted pill 12px above the
+bottom edge (plus the phone's safe area), max 440px wide. The current tab gets a soft navy tint.
+Pages under Me (Directory, Polls) keep Me highlighted and show a "← Me" link. Page content keeps
+enough bottom padding to scroll clear of the bar.
 
 ## Motion
 
