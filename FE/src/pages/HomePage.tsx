@@ -16,9 +16,10 @@ import { gameStartsAt } from '../utils/format';
 type Filter = 'rrfc' | 'mine' | 'friends';
 const FILTERS_KEY = 'rrfc.feedFilters';
 const DEFAULT_FILTERS: Filter[] = ['rrfc', 'mine'];
-const PAGE = 8;
-const UPCOMING_CLUB_DAYS = 10;
-const DAY_MS = 24 * 60 * 60_000;
+// Coming up and Results each show up to FEED_LIMIT items, FIRST_PAGE at first.
+// Club matches cover the next / last 7 days (set on the server); RRFC games are always included.
+const FEED_LIMIT = 10;
+const FIRST_PAGE = 5;
 const LIVE_REFRESH_MS = 60_000;
 
 function loadFilters(): Set<Filter> {
@@ -96,9 +97,7 @@ export function HomePage() {
     const highlight = new Set([...myClubIds, ...(filters.has('friends') ? followers.keys() : [])]);
     return {
       live: (feed?.live ?? []).filter(keep),
-      upcoming: (feed?.upcoming ?? []).filter(
-        (m) => keep(m) && Date.parse(m.date) < Date.now() + UPCOMING_CLUB_DAYS * DAY_MS,
-      ),
+      upcoming: (feed?.upcoming ?? []).filter(keep),
       recent: (feed?.recent ?? []).filter(keep),
       followedBy,
       highlight,
@@ -242,18 +241,19 @@ function PagedSection({
   render: (item: FeedItem) => ReactNode;
   empty: string;
 }) {
-  const [shown, setShown] = useState(PAGE);
+  const [shown, setShown] = useState(FIRST_PAGE);
+  const capped = items.slice(0, FEED_LIMIT);
   return (
     <Section title={title}>
-      {items.length === 0 && (
+      {capped.length === 0 && (
         <Typography variant="body2" color="text.secondary">
           {empty}
         </Typography>
       )}
-      {items.slice(0, shown).map(render)}
-      {items.length > shown && (
-        <Button onClick={() => setShown((s) => s + PAGE)} sx={{ alignSelf: 'flex-start' }}>
-          Show {Math.min(PAGE, items.length - shown)} more
+      {capped.slice(0, shown).map(render)}
+      {capped.length > shown && (
+        <Button onClick={() => setShown(FEED_LIMIT)} sx={{ alignSelf: 'flex-start' }}>
+          Show {capped.length - shown} more
         </Button>
       )}
     </Section>

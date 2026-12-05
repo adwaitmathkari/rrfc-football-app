@@ -75,7 +75,7 @@ export function GameCard({ game, nameOf, userOf, turf, highlighted = false, onEd
                 icon={<WhatsAppIcon />}
                 color="success"
                 onClick={() =>
-                  shareToWhatsApp(gameShareText(game, nameOf, `${window.location.origin}/games/${game.id}`, turf))
+                  shareToWhatsApp(gameShareText(game, nameOf, turf))
                 }
               />
               {onPickTeams && <CardAction label="Teams" icon={<GroupsIcon />} onClick={onPickTeams} />}
