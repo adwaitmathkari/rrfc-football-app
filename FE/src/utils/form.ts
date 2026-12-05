@@ -21,3 +21,10 @@ export function recentForm(games: Game[]): Map<string, Outcome[]> {
   }
   return form;
 }
+
+/** How many times each player has been (joint) Man of the Match. */
+export function motmCounts(games: Game[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const g of games) for (const id of g.motm?.winners ?? []) counts.set(id, (counts.get(id) ?? 0) + 1);
+  return counts;
+}

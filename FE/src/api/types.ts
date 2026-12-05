@@ -110,6 +110,23 @@ export interface Game {
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+  /** Man of the Match vote; opens when the score is saved. Absent on some lists (e.g. match history). */
+  motm?: Motm | null;
+}
+
+/** Anonymous Man of the Match vote: open for 24 hours to the game's squad; tallies only after it closes. */
+export interface Motm {
+  open: boolean;
+  closesAt: string;
+  /** Everyone who played; they can be voted for */
+  candidates: string[];
+  canVote: boolean;
+  hasVoted: boolean;
+  turnout: { voted: number; of: number };
+  /** Null while open */
+  results: { playerId: string; votes: number }[] | null;
+  /** Empty while open; more than one on a tie */
+  winners: string[];
 }
 
 export interface GameInput {

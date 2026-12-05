@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api/endpoints';
 import type { PublicUser } from '../api/types';
 import { errorMessage } from '../utils/format';
-import { recentForm } from '../utils/form';
+import { motmCounts, recentForm } from '../utils/form';
 
 /** Loads data on mount. Pass a stable function (module-level or useCallback). */
 export function useLoad<T>(load: () => Promise<T>) {
@@ -41,8 +41,8 @@ export function useUsers() {
 
 const loadPastGames = () => api.games('past');
 
-/** Every player's last 5 results (W/D/L, oldest first), worked out from past games. */
-export function usePlayerForm() {
+/** Worked out from past games: every player's last 5 results (W/D/L, oldest first) and Man of the Match awards. */
+export function usePastGameStats() {
   const { data } = useLoad(loadPastGames);
-  return useMemo(() => recentForm(data ?? []), [data]);
+  return useMemo(() => ({ form: recentForm(data ?? []), motm: motmCounts(data ?? []) }), [data]);
 }
