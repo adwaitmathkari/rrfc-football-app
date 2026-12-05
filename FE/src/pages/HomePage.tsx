@@ -11,6 +11,7 @@ import { MatchRow } from '../components/MatchRow';
 import { PollCard } from '../components/PollCard';
 import { useAuth } from '../context/AuthContext';
 import { useLoad, useUsers } from '../hooks/useLoad';
+import { gameStartsAt } from '../utils/format';
 
 type Filter = 'rrfc' | 'mine' | 'friends';
 const FILTERS_KEY = 'rrfc.feedFilters';
@@ -34,10 +35,9 @@ const loadActivePolls = () => api.polls('active');
 const loadUpcoming = () => api.games('upcoming');
 const loadPast = () => api.games('past');
 
-/** Kick-off of an RRFC game; games are played in India (IST). */
-const gameStart = (g: Game) => `${new Date(`${g.date}T${g.timeFrom}:00+05:30`).toISOString()}`;
-
 type FeedItem = { at: string; key: string } & ({ kind: 'game'; game: Game } | { kind: 'match'; match: Match });
+const gameItem = (game: Game): FeedItem => ({ kind: 'game', game, at: gameStartsAt(game).toISOString(), key: `g${game.id}` });
+const matchItem = (match: Match): FeedItem => ({ kind: 'match', match, at: match.date, key: `m${match.id}` });
 
 export function HomePage() {
   const { user } = useAuth();
@@ -62,6 +62,7 @@ export function HomePage() {
   useEffect(() => {
     if (!hasLive) return;
     const timer = setInterval(() => {
+      if (document.hidden) return; // no point refreshing a tab nobody is looking at
       loadClubFeed()
         .then(setClubFeed)
         .catch(() => undefined); // keep showing the last scores
@@ -102,7 +103,7 @@ export function HomePage() {
       followedBy,
       highlight,
     };
-  }, [clubFeed.data, filters, myClubIds, nameOf, user]);
+  }, [clubFeed.data, filters, myClubIds, nameOf, user?.id]);
 
   if (!user) return null;
   const turfOf = (id: string | null) => directory.data?.turfs.find((t) => t.id === id);
@@ -114,18 +115,13 @@ export function HomePage() {
     polls.setData((list) => list?.map((p) => (p.id === updated.id ? updated : p)));
   };
 
-  const comingUp: FeedItem[] = [
-    ...(rrfc ? (upcomingGames.data ?? []) : []).map(
-      (game) => ({ kind: 'game', game, at: gameStart(game), key: `g${game.id}` }) as const,
-    ),
-    ...clubs.upcoming.map((match) => ({ kind: 'match', match, at: match.date, key: `m${match.id}` }) as const),
-  ].sort((a, b) => a.at.localeCompare(b.at));
-
   const latestGame = pastGames.data?.[0];
-  const results: FeedItem[] = [
-    ...(rrfc && latestGame ? [{ kind: 'game', game: latestGame, at: gameStart(latestGame), key: `g${latestGame.id}` } as const] : []),
-    ...clubs.recent.map((match) => ({ kind: 'match', match, at: match.date, key: `m${match.id}` }) as const),
-  ].sort((a, b) => b.at.localeCompare(a.at));
+  const comingUp = [...(rrfc ? (upcomingGames.data ?? []) : []).map(gameItem), ...clubs.upcoming.map(matchItem)].sort(
+    (a, b) => a.at.localeCompare(b.at),
+  );
+  const results = [...(rrfc && latestGame ? [gameItem(latestGame)] : []), ...clubs.recent.map(matchItem)].sort(
+    (a, b) => b.at.localeCompare(a.at),
+  );
 
   const renderItem = (item: FeedItem) =>
     item.kind === 'game' ? (
@@ -139,7 +135,7 @@ export function HomePage() {
       />
     );
 
-  const clubsOn = filters.has('mine') || filters.has('friends');
+  const clubsOn = scope !== null;
   const noClubs = filters.has('mine') && user.clubs.length === 0;
   const loading = upcomingGames.loading || pastGames.loading || (clubsOn && clubFeed.loading);
   const error = upcomingGames.error ?? pastGames.error ?? polls.error;

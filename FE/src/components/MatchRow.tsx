@@ -1,6 +1,6 @@
 import { Box, Card, Chip, Stack, Typography } from '@mui/material';
 import type { Match, MatchSide } from '../api/types';
-import { kickOff } from '../utils/clubs';
+import { kickOff } from '../utils/format';
 import { ClubCrest } from './ClubCrest';
 
 interface Props {

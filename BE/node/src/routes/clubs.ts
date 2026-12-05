@@ -10,8 +10,8 @@ export const clubsRouter = Router();
 const RECENT_DAYS = 21;
 const UPCOMING_DAYS = 30;
 const MAX_MATCHES = 40;
-// Parallel ESPN requests at a time (two per club), to stay polite and within the Lambda timeout
-const CONCURRENCY = 6;
+// Clubs fetched at a time (each is two ESPN requests), to stay polite and within the Lambda timeout
+const CLUB_CONCURRENCY = 3;
 const DAY_MS = 24 * 60 * 60_000;
 // Stop starting ESPN requests after this, so the feed answers well inside the 15 s Lambda timeout
 const FEED_BUDGET_MS = 7_000;
@@ -83,7 +83,7 @@ clubsRouter.get('/feed', async (req, res) => {
   );
 
   const deadline = Date.now() + FEED_BUDGET_MS;
-  const schedules = await mapLimited(clubs, CONCURRENCY / 2, (c) => {
+  const schedules = await mapLimited(clubs, CLUB_CONCURRENCY, (c) => {
     if (Date.now() > deadline) throw new Error(`Feed time budget used up before ${c.name}`);
     return clubSchedule(c.id);
   });

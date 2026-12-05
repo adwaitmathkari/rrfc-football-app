@@ -11,6 +11,8 @@ const FETCH_TIMEOUT_MS = 5_000;
 const SCHEDULE_TTL_MS = 5 * 60_000;
 // While a club is playing, refresh often enough for the score to feel live
 const LIVE_TTL_MS = 60_000;
+// A game that kicked off this long ago is surely over, even if ESPN hasn't updated its state
+const MAX_GAME_LENGTH_MS = 3 * 60 * 60_000;
 // After ESPN fails for a key, don't ask again for this long; serve the last copy (or fail fast) meanwhile
 const FAILURE_BACKOFF_MS = 60_000;
 const CATALOG_TTL_MS = 24 * 60 * 60_000;
@@ -141,7 +143,7 @@ const scheduleCache = new Cache<Match[]>(SCHEDULE_TTL_MS, (matches) => {
   const now = Date.now();
   // In progress, or kicking off before the normal cache would expire
   const busy = matches.some(
-    (m) => m.state === 'in' || (m.state === 'pre' && Date.parse(m.date) - now < SCHEDULE_TTL_MS && Date.parse(m.date) > now - 3 * 60 * 60_000),
+    (m) => m.state === 'in' || (m.state === 'pre' && Date.parse(m.date) - now < SCHEDULE_TTL_MS && Date.parse(m.date) > now - MAX_GAME_LENGTH_MS),
   );
   return busy ? LIVE_TTL_MS : SCHEDULE_TTL_MS;
 });

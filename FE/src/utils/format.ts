@@ -2,14 +2,31 @@ import type { Game } from '../api/types';
 
 export const errorMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
+const DAY_FORMAT: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' };
+
 /** "2026-11-08" -> "Sat, 8 Nov 2026" */
 export const formatDate = (date: string): string =>
-  new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
+  new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { ...DAY_FORMAT, year: 'numeric' });
+
+/** "Today", "Tomorrow", "Yesterday", else "Thu, 10 Dec", in the viewer's time zone. */
+export function relativeDay(d: Date): string {
+  const today = new Date();
+  const dayOffset = Math.round(
+    (new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() -
+      new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()) /
+      (24 * 60 * 60_000),
+  );
+  return { 0: 'Today', 1: 'Tomorrow', [-1]: 'Yesterday' }[dayOffset] ?? d.toLocaleDateString(undefined, DAY_FORMAT);
+}
+
+/** "Today, 1:30 am" */
+export const kickOff = (iso: string): string => {
+  const d = new Date(iso);
+  return `${relativeDay(d)}, ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+};
+
+/** When an RRFC game starts. Games are played in India, so their times are IST (as in the backend's time.ts). */
+export const gameStartsAt = (g: Pick<Game, 'date' | 'timeFrom'>): Date => new Date(`${g.date}T${g.timeFrom}:00+05:30`);
 
 export const formatDateTime = (iso: string): string =>
   new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
