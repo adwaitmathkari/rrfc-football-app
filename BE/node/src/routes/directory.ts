@@ -78,6 +78,11 @@ directoryRouter.put('/:id', async (req, res) => {
     if (err.name === 'ConditionalCheckFailedException') throw new HttpError(409, 'Someone else just changed this. Reload and try again.');
     throw err;
   });
+  // Games keep a copy of the turf's name (shown in match history and by the Java backend); keep it current
+  if (updated.kind === 'turf' && updated.name !== existing.name) {
+    const linked = (await listGames()).filter((g) => g.turfId === updated.id);
+    for (const g of linked) await setGameTurf(g.id, updated.id, updated.name);
+  }
   res.json(toEntryDto(updated));
 });
 
@@ -85,7 +90,7 @@ directoryRouter.delete('/:id', async (req, res) => {
   const existing = await findOr404(String(req.params.id));
   assertCanEdit(req, existing);
   if (existing.kind === 'turf' && (await listGames()).some((g) => g.turfId === existing.id)) {
-    throw new HttpError(409, 'Games are linked to this turf. Rename it instead of deleting.');
+    throw new HttpError(409, "Games are linked to this turf, so it can't be removed. Edit it instead; renaming updates those games too.");
   }
   await softDeleteEntry(existing.id);
   res.status(204).end();

@@ -79,9 +79,11 @@ export function GameFormDialog({ game, users, turfs, onTurfAdded, onClose, onSav
   const turf = turfs.find((t) => t.id === turfId);
   // An older game whose location was typed by hand and isn't linked to a turf yet
   const legacyLocation = game && !game.turfId && !turfId ? game.location : null;
+  // The game's own turf when the turf list hasn't loaded (or failed): keep the link rather than drop it
+  const keptTurf = !turf && game?.turfId && turfId === game.turfId ? { id: game.turfId, name: game.location } : null;
 
   const problems: string[] = [];
-  if (!turf && !legacyLocation) problems.push('Pick a turf.');
+  if (!turf && !keptTurf && !legacyLocation) problems.push('Pick a turf.');
   if (selected.length < 2) problems.push('Select at least 2 players.');
   if (timeFrom && timeTo && timeTo <= timeFrom) problems.push('End time must be after start time.');
   if (hasScore && !canScore) problems.push('Pick teams for every player before entering a score.');
@@ -102,8 +104,8 @@ export function GameFormDialog({ game, users, turfs, onTurfAdded, onClose, onSav
       timeFrom,
       timeTo,
       // The server replaces this with the turf's name when turfId is set
-      location: turf?.name ?? legacyLocation ?? '',
-      turfId: turf?.id ?? null,
+      location: turf?.name ?? keptTurf?.name ?? legacyLocation ?? '',
+      turfId: turf?.id ?? keptTurf?.id ?? null,
       players: selected,
       team1,
       team2,
@@ -194,12 +196,14 @@ export function GameFormDialog({ game, users, turfs, onTurfAdded, onClose, onSav
                   <TextField
                     {...params}
                     label="Turf"
-                    required={!legacyLocation}
-                    placeholder="Search or add a turf"
+                    required={!legacyLocation && !keptTurf}
+                    placeholder={keptTurf?.name ?? 'Search or add a turf'}
                     helperText={
                       legacyLocation
                         ? `Currently “${legacyLocation}” (typed by hand). Pick a turf to link it, or leave empty to keep it.`
-                        : undefined
+                        : keptTurf
+                          ? `Currently “${keptTurf.name}”. Leave empty to keep it.`
+                          : undefined
                     }
                   />
                 )}
