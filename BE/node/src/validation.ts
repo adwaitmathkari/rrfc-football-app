@@ -146,6 +146,8 @@ export const gameSchema = z
     team1: z.array(userId).max(20).default([]),
     team2: z.array(userId).max(20).default([]),
     score: z.object({ team1: goals, team2: goals }).nullable().optional(),
+    /** Id of the earlier game these teams repeat (Rematch); null clears it, omitted keeps it */
+    rematchOf: z.string().min(1).max(64).nullable().optional(),
     /** Editing: the version the admin started from, so a save can't silently undo someone else's */
     updatedAt: z.string().max(40).optional(),
   })

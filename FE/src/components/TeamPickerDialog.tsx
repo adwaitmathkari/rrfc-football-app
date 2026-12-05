@@ -9,7 +9,9 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  MenuItem,
   Paper,
+  Select,
   Stack,
   type Theme,
   ToggleButton,
@@ -22,7 +24,7 @@ import { api } from '../api/endpoints';
 import type { Game, Position, PublicUser } from '../api/types';
 import { blueShare, placeNewcomers, type Player, suggestTeams } from '../utils/balance';
 import { errorMessage, formatDate, type Outcome, type Team, teamsComplete } from '../utils/format';
-import { findRematch, type Rematch } from '../utils/rematch';
+import { findRematch, loadRematchCap, MAX_CAP, type Rematch, saveRematchCap } from '../utils/rematch';
 import { FormGuide } from './FormGuide';
 import { WHITE_TEAM_SX } from './TeamChip';
 import { POSITION_ORDER, PositionBadges, PositionDot } from './PositionBadges';
@@ -60,7 +62,13 @@ export function TeamPickerDialog({ game, userOf, form, past, onClose, onSaved }:
   const [saving, setSaving] = useState(false);
   const [suggested, setSuggested] = useState(false);
   const [rematchUsed, setRematchUsed] = useState(false);
-  const rematch = useMemo(() => (game.score ? null : findRematch(game.players, game.id, past)), [game, past]);
+  const [cap, setCap] = useState(loadRematchCap);
+  const rematch = useMemo(() => (game.score ? null : findRematch(game.players, game.id, past, cap)), [game, past, cap]);
+  const changeCap = (n: number) => {
+    setCap(n);
+    saveRematchCap(n);
+    setRematchUsed(false);
+  };
 
   const squad = useMemo(
     () =>
@@ -108,7 +116,9 @@ export function TeamPickerDialog({ game, userOf, form, past, onClose, onSaved }:
     setError(null);
     try {
       const { date, timeFrom, timeTo, location, turfId, players, score } = game;
-      onSaved(await api.updateGame(game.id, { date, timeFrom, timeTo, location, turfId, players, team1, team2, score, updatedAt: game.updatedAt }));
+      // Tag the game as a rematch when its teams came from one; a fresh suggestion clears the tag
+      const rematchOf = rematchUsed && rematch ? rematch.game.id : suggested ? null : undefined;
+      onSaved(await api.updateGame(game.id, { date, timeFrom, timeTo, location, turfId, players, team1, team2, score, rematchOf, updatedAt: game.updatedAt }));
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -120,8 +130,16 @@ export function TeamPickerDialog({ game, userOf, form, past, onClose, onSaved }:
     <Dialog open onClose={onClose} fullWidth maxWidth="sm" fullScreen={fullScreen}>
       <DialogTitle sx={{ pb: 1 }}>Pick teams</DialogTitle>
       <Box sx={{ px: 3, pb: 1.5, borderBottom: 1, borderColor: 'divider' }}>
-        {rematch && (
-          <RematchBanner rematch={rematch} squadSize={squad.length} used={rematchUsed} nameOf={(id) => userOf(id)?.name ?? 'A new player'} onUse={() => applyRematch(rematch)} />
+        {!game.score && squad.length >= 4 && (
+          <RematchBanner
+            rematch={rematch}
+            squadSize={squad.length}
+            used={rematchUsed}
+            cap={cap}
+            onCapChange={changeCap}
+            nameOf={(id) => userOf(id)?.name ?? 'A new player'}
+            onUse={() => rematch && applyRematch(rematch)}
+          />
         )}
         <Stack direction="row" spacing={1}>
           <TeamSummary team="blue" ids={team1} userOf={userOf} />
@@ -224,15 +242,47 @@ export function TeamPickerDialog({ game, userOf, form, past, onClose, onSaved }:
 }
 
 interface RematchProps {
-  rematch: Rematch;
+  rematch: Rematch | null;
   squadSize: number;
   used: boolean;
+  cap: number;
+  onCapChange: (cap: number) => void;
   nameOf: (id: string) => string;
   onUse: () => void;
 }
 
 /** "Rematch? 9 of these 10 played on Sat, Nov 28. White won 5–3." with a button to reuse those teams. */
-function RematchBanner({ rematch, squadSize, used, nameOf, onUse }: RematchProps) {
+function RematchBanner({ rematch, squadSize, used, cap, onCapChange, nameOf, onUse }: RematchProps) {
+  const capPicker = (
+    <Typography variant="caption" color="text.secondary" component="div" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
+      Rematch when up to
+      <Select
+        size="small"
+        variant="standard"
+        value={cap}
+        onChange={(e) => onCapChange(Number(e.target.value))}
+        inputProps={{ 'aria-label': 'Players that can change for a rematch' }}
+        sx={{ fontSize: 'inherit', fontWeight: 700 }}
+      >
+        {Array.from({ length: MAX_CAP + 1 }, (_, n) => (
+          <MenuItem key={n} value={n}>
+            {n}
+          </MenuItem>
+        ))}
+      </Select>
+      {cap === 1 ? 'player is' : 'players are'} different
+    </Typography>
+  );
+  if (!rematch) {
+    return (
+      <Box sx={{ mb: 1 }}>
+        <Typography variant="caption" color="text.secondary">
+          No recent game with these players for a rematch.
+        </Typography>
+        {capPicker}
+      </Box>
+    );
+  }
   const { game, newcomers, series } = rematch;
   const score = game.score!;
   const same = squadSize - newcomers.length;
@@ -267,6 +317,7 @@ function RematchBanner({ rematch, squadSize, used, nameOf, onUse }: RematchProps
             : `${who} played on ${formatDate(game.date)}. ${result}`}
           {seriesLine && <> {seriesLine}</>}
         </Typography>
+        {capPicker}
       </Box>
       {!used && (
         <Button size="small" variant="contained" color="secondary" startIcon={<ReplayIcon />} onClick={onUse} sx={{ flexShrink: 0 }}>

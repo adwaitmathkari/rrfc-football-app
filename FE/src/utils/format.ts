@@ -5,6 +5,10 @@ export const errorMessage = (err: unknown): string => (err instanceof Error ? er
 const DAY_FORMAT: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' };
 
 /** "2026-11-08" -> "Sat, 8 Nov 2026" */
+/** "6 Dec" for a YYYY-MM-DD date. */
+export const shortDate = (date: string): string =>
+  new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+
 export const formatDate = (date: string): string =>
   new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { ...DAY_FORMAT, year: 'numeric' });
 
