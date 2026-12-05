@@ -1,4 +1,5 @@
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import ReplayIcon from '@mui/icons-material/Replay';
 import ShuffleIcon from '@mui/icons-material/Shuffle';
 import {
   Alert,
@@ -19,8 +20,9 @@ import {
 import { useMemo, useState } from 'react';
 import { api } from '../api/endpoints';
 import type { Game, Position, PublicUser } from '../api/types';
-import { blueShare, type Player, suggestTeams } from '../utils/balance';
-import { errorMessage, type Outcome, type Team, teamsComplete } from '../utils/format';
+import { blueShare, placeNewcomers, type Player, suggestTeams } from '../utils/balance';
+import { errorMessage, formatDate, type Outcome, type Team, teamsComplete } from '../utils/format';
+import { findRematch, type Rematch } from '../utils/rematch';
 import { FormGuide } from './FormGuide';
 import { WHITE_TEAM_SX } from './TeamChip';
 import { POSITION_ORDER, PositionBadges, PositionDot } from './PositionBadges';
@@ -30,6 +32,8 @@ interface Props {
   userOf: (id: string) => PublicUser | undefined;
   /** Each player's last 5 results, shown next to their name */
   form: Map<string, Outcome[]>;
+  /** Past games, to offer a rematch when (nearly) the same players played recently */
+  past: Game[];
   onClose: () => void;
   onSaved: (game: Game) => void;
 }
@@ -43,7 +47,7 @@ const rank = (u: PublicUser | undefined) => {
 };
 
 /** Per-player Blue / – / White switches, with a live count and position mix per team. */
-export function TeamPickerDialog({ game, userOf, form, onClose, onSaved }: Props) {
+export function TeamPickerDialog({ game, userOf, form, past, onClose, onSaved }: Props) {
   const fullScreen = useMediaQuery((theme: Theme) => theme.breakpoints.down('sm'));
   const [choice, setChoice] = useState<Record<string, Choice>>(() => {
     const initial: Record<string, Choice> = {};
@@ -55,6 +59,8 @@ export function TeamPickerDialog({ game, userOf, form, onClose, onSaved }: Props
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [suggested, setSuggested] = useState(false);
+  const [rematchUsed, setRematchUsed] = useState(false);
+  const rematch = useMemo(() => (game.score ? null : findRematch(game.players, game.id, past)), [game, past]);
 
   const squad = useMemo(
     () =>
@@ -72,15 +78,25 @@ export function TeamPickerDialog({ game, userOf, form, onClose, onSaved }: Props
     ids.map((id) => userOf(id) ?? { id, positions: [], wins: 0, losses: 0, draws: 0 });
   const share = blueShare(asPlayers(team1), asPlayers(team2));
 
-  /** Fill both teams fairly; pressing again gives a different fair split. */
-  const suggest = () => {
-    const { blue, white } = suggestTeams(asPlayers(squad), { blue: team1, white: team2 });
+  const setTeams = ({ blue, white }: { blue: string[]; white: string[] }) => {
     const next: Record<string, Choice> = {};
     squad.forEach((id) => (next[id] = 'none'));
     blue.forEach((id) => (next[id] = 'blue'));
     white.forEach((id) => (next[id] = 'white'));
     setChoice(next);
+  };
+
+  /** Fill both teams fairly; pressing again gives a different fair split. */
+  const suggest = () => {
+    setTeams(suggestTeams(asPlayers(squad), { blue: team1, white: team2 }));
     setSuggested(true);
+    setRematchUsed(false);
+  };
+
+  /** Same sides as last time; anyone new goes wherever keeps it fairest. */
+  const applyRematch = (r: Rematch) => {
+    setTeams(placeNewcomers(asPlayers(r.blue), asPlayers(r.white), asPlayers(r.newcomers)));
+    setRematchUsed(true);
   };
 
   const problems: string[] = [];
@@ -104,6 +120,9 @@ export function TeamPickerDialog({ game, userOf, form, onClose, onSaved }: Props
     <Dialog open onClose={onClose} fullWidth maxWidth="sm" fullScreen={fullScreen}>
       <DialogTitle sx={{ pb: 1 }}>Pick teams</DialogTitle>
       <Box sx={{ px: 3, pb: 1.5, borderBottom: 1, borderColor: 'divider' }}>
+        {rematch && (
+          <RematchBanner rematch={rematch} squadSize={squad.length} used={rematchUsed} nameOf={(id) => userOf(id)?.name ?? 'A new player'} onUse={() => applyRematch(rematch)} />
+        )}
         <Stack direction="row" spacing={1}>
           <TeamSummary team="blue" ids={team1} userOf={userOf} />
           <TeamSummary team="white" ids={team2} userOf={userOf} />
@@ -201,6 +220,60 @@ export function TeamPickerDialog({ game, userOf, form, onClose, onSaved }: Props
         </Button>
       </DialogActions>
     </Dialog>
+  );
+}
+
+interface RematchProps {
+  rematch: Rematch;
+  squadSize: number;
+  used: boolean;
+  nameOf: (id: string) => string;
+  onUse: () => void;
+}
+
+/** "Rematch? 9 of these 10 played on Sat, Nov 28. White won 5–3." with a button to reuse those teams. */
+function RematchBanner({ rematch, squadSize, used, nameOf, onUse }: RematchProps) {
+  const { game, newcomers, series } = rematch;
+  const score = game.score!;
+  const same = squadSize - newcomers.length;
+  const who = same === squadSize ? `All ${squadSize}` : `${same} of these ${squadSize}`;
+  const result =
+    score.team1 === score.team2
+      ? `It finished ${score.team1}–${score.team2}. Settle it?`
+      : score.team1 > score.team2
+        ? `Blue won ${score.team1}–${score.team2}.`
+        : `White won ${score.team2}–${score.team1}.`;
+  const played = series.blue + series.white + series.draws;
+  const draws = series.draws > 0 ? ` (${series.draws} drawn)` : '';
+  const seriesLine =
+    played < 2
+      ? null
+      : series.blue === series.white
+        ? `These teams are level, ${series.blue}–${series.white}${draws}.`
+        : `${series.blue > series.white ? 'Blue' : 'White'} leads this matchup ${Math.max(series.blue, series.white)}–${Math.min(series.blue, series.white)}${draws}.`;
+  const placed = newcomers.map(nameOf);
+  return (
+    <Paper
+      variant="outlined"
+      sx={{ p: 1.25, mb: 1.5, display: 'flex', gap: 1, alignItems: 'center', bgcolor: 'rgba(var(--mui-palette-secondary-mainChannel) / 0.1)', borderColor: 'secondary.main' }}
+    >
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography variant="subtitle2">{used ? 'Rematch teams set' : 'Rematch?'}</Typography>
+        <Typography variant="body2" color="text.secondary">
+          {used
+            ? placed.length > 0
+              ? `Same sides as ${formatDate(game.date)}. ${placed.join(' and ')} placed to keep it fair.`
+              : `Same sides as ${formatDate(game.date)}.`
+            : `${who} played on ${formatDate(game.date)}. ${result}`}
+          {seriesLine && <> {seriesLine}</>}
+        </Typography>
+      </Box>
+      {!used && (
+        <Button size="small" variant="contained" color="secondary" startIcon={<ReplayIcon />} onClick={onUse} sx={{ flexShrink: 0 }}>
+          Use those teams
+        </Button>
+      )}
+    </Paper>
   );
 }
 
