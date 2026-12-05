@@ -18,7 +18,7 @@ export function LoginPage() {
     setError(null);
     try {
       await login(email, password);
-      navigate('/games', { replace: true });
+      navigate('/home', { replace: true });
     } catch (err) {
       setError(errorMessage(err));
     } finally {

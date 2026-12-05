@@ -1,22 +1,48 @@
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import BarChartIcon from '@mui/icons-material/BarChart';
+import EventIcon from '@mui/icons-material/Event';
+import HomeIcon from '@mui/icons-material/Home';
 import LogoutIcon from '@mui/icons-material/Logout';
-import { AppBar, Box, Container, IconButton, Tab, Tabs, Toolbar, Tooltip, Typography } from '@mui/material';
+import PersonIcon from '@mui/icons-material/Person';
+import {
+  AppBar,
+  BottomNavigation,
+  BottomNavigationAction,
+  Box,
+  Button,
+  Container,
+  IconButton,
+  Paper,
+  Tab,
+  Tabs,
+  type Theme,
+  Toolbar,
+  Tooltip,
+  Typography,
+  useMediaQuery,
+} from '@mui/material';
 import { Link as RouterLink, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../context/AuthContext';
 import { ChangePasswordDialog } from './ChangePasswordDialog';
 
+/** Main sections. Pages without their own tab (Directory, Polls) live under Me. */
 const TABS = [
-  { label: 'User', path: '/profile' },
-  { label: 'Polls', path: '/polls' },
-  { label: 'Games', path: '/games' },
-  { label: 'Stats', path: '/stats' },
-  { label: 'Directory', path: '/directory' },
+  { label: 'Home', path: '/home', icon: <HomeIcon /> },
+  { label: 'Games', path: '/games', icon: <EventIcon /> },
+  { label: 'Stats', path: '/stats', icon: <BarChartIcon /> },
+  { label: 'Me', path: '/me', icon: <PersonIcon />, also: ['/directory', '/polls'] },
 ];
+
+const UNDER_ME = ['/directory', '/polls'];
 
 export function AppShell() {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
+  const phone = useMediaQuery((theme: Theme) => theme.breakpoints.down('sm'));
 
-  const currentTab = TABS.find((t) => pathname.startsWith(t.path))?.path ?? false;
+  const currentTab =
+    TABS.find((t) => [t.path, ...(t.also ?? [])].some((p) => pathname.startsWith(p)))?.path ?? false;
+  const underMe = UNDER_ME.some((p) => pathname.startsWith(p));
 
   return (
     <>
@@ -42,26 +68,53 @@ export function AppShell() {
             </>
           )}
         </Toolbar>
-        {user && (
+        {user && !phone && (
           <Tabs value={currentTab} variant="fullWidth" textColor="inherit" indicatorColor="primary">
             {TABS.map((t) => (
               <Tab
                 key={t.path}
                 label={t.label}
+                icon={t.icon}
+                iconPosition="start"
                 value={t.path}
                 component={RouterLink}
                 to={t.path}
-                // Five tabs must fit a phone without scrolling
-                sx={{ minWidth: 0, px: { xs: 0.5, sm: 2 }, fontSize: { xs: 12, sm: 14 } }}
+                sx={{ minHeight: 48 }}
               />
             ))}
           </Tabs>
         )}
       </AppBar>
 
-      <Container maxWidth="lg" sx={{ py: 3 }}>
+      {/* Bottom padding keeps the last item clear of the phone's bottom bar */}
+      <Container maxWidth="lg" sx={{ py: 3, pb: user && phone ? 11 : 3 }}>
+        {user && underMe && (
+          <Button component={RouterLink} to="/me" startIcon={<ArrowBackIcon />} size="small" sx={{ mb: 1, ml: -1 }}>
+            Me
+          </Button>
+        )}
         <Outlet />
       </Container>
+
+      {user && phone && (
+        <Paper
+          elevation={8}
+          sx={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 'appBar', pb: 'env(safe-area-inset-bottom)' }}
+        >
+          <BottomNavigation showLabels value={currentTab}>
+            {TABS.map((t) => (
+              <BottomNavigationAction
+                key={t.path}
+                label={t.label}
+                icon={t.icon}
+                value={t.path}
+                component={RouterLink}
+                to={t.path}
+              />
+            ))}
+          </BottomNavigation>
+        </Paper>
+      )}
 
       {/* Closes itself once the password is changed (mustChangePassword becomes false) */}
       {user?.mustChangePassword && <ChangePasswordDialog open forced onClose={() => undefined} />}

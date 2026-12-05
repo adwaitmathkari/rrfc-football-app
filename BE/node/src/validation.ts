@@ -35,6 +35,16 @@ export const updateProfileSchema = z
   .object({ name: nameSchema.optional(), positions: positionsSchema.optional() })
   .refine((p) => p.name !== undefined || p.positions !== undefined, 'name or positions is required');
 
+export const MAX_CLUBS = 5;
+export const clubIdsSchema = z.object({
+  clubIds: z
+    .array(z.string().regex(/^\d{1,10}$/, 'must be a club ID'))
+    .max(MAX_CLUBS, `pick at most ${MAX_CLUBS} clubs`)
+    .refine((ids) => new Set(ids).size === ids.length, 'must not repeat a club'),
+});
+
+export const clubFeedSchema = z.object({ scope: z.enum(['mine', 'group']).default('mine') });
+
 export const updatePositionsSchema = z.object({ positions: positionsSchema });
 
 export const createGuestSchema = z.object({ name: nameSchema });

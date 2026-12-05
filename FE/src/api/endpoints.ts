@@ -1,5 +1,7 @@
 import { request } from './client';
 import type {
+  ClubCatalog,
+  ClubFeed,
   CreatePollInput,
   Directory,
   DirectoryEntry,
@@ -45,6 +47,10 @@ export const api = {
   games: (status: 'upcoming' | 'past') => request<Game[]>('GET', `/api/games?status=${status}`),
   createGame: (input: GameInput) => request<Game>('POST', '/api/games', input),
   updateGame: (gameId: string, input: GameInput) => request<Game>('PUT', `/api/games/${id(gameId)}`, input),
+
+  clubCatalog: () => request<ClubCatalog>('GET', '/api/clubs'),
+  setMyClubs: (clubIds: string[]) => request<User>('PUT', '/api/clubs/mine', { clubIds }),
+  clubFeed: (scope: 'mine' | 'group') => request<ClubFeed>('GET', `/api/clubs/feed?scope=${scope}`),
 
   directory: () => request<Directory>('GET', '/api/directory'),
   createEntry: (input: DirectoryInput) => request<DirectoryEntry>('POST', '/api/directory', input),

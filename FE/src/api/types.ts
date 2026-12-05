@@ -2,6 +2,12 @@ export type Role = 'user' | 'admin' | 'superadmin';
 export type UserStatus = 'active' | 'inactive' | 'deleted';
 export type Position = 'GK' | 'DEF' | 'MID' | 'ATT';
 
+/** A football club someone follows (ESPN team ID) */
+export interface FavouriteClub {
+  id: string;
+  name: string;
+}
+
 export interface User {
   id: string;
   name: string;
@@ -15,6 +21,8 @@ export interface User {
   guest: boolean;
   /** Positions the player plays, most preferred first */
   positions: Position[];
+  /** Football clubs whose fixtures the user follows */
+  clubs: FavouriteClub[];
   wins: number;
   losses: number;
   draws: number;
@@ -159,4 +167,52 @@ export type DirectoryInput = { kind: EntryKind; name: string } & Partial<
 export interface UnlinkedLocation {
   location: string;
   count: number;
+}
+
+export interface Club {
+  id: string;
+  name: string;
+  shortName: string;
+  league: string;
+}
+
+export interface ClubCatalog {
+  leagues: string[];
+  clubs: Club[];
+}
+
+export interface MatchSide {
+  id: string;
+  name: string;
+  shortName: string;
+  score: number | null;
+  winner: boolean;
+}
+
+export interface Match {
+  id: string;
+  /** ISO kick-off time */
+  date: string;
+  competition: string;
+  /** Cup or European round, e.g. "Fourth Round"; null for league games */
+  round: string | null;
+  home: MatchSide;
+  away: MatchSide;
+  state: 'pre' | 'in' | 'post';
+  /** Live minute, "FT", "Postponed"…; empty for normally scheduled games */
+  status: string;
+}
+
+export interface FollowedClub extends FavouriteClub {
+  /** User IDs following this club */
+  followers: string[];
+}
+
+export interface ClubFeed {
+  clubs: FollowedClub[];
+  live: Match[];
+  upcoming: Match[];
+  recent: Match[];
+  /** Clubs whose fixtures couldn't be loaded right now */
+  unavailable: string[];
 }

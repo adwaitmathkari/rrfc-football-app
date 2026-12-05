@@ -42,7 +42,7 @@ export function RegisterPage() {
         phone: form.phone,
         password: form.password,
       });
-      navigate('/games', { replace: true });
+      navigate('/home', { replace: true });
     } catch (err) {
       setError(errorMessage(err));
     } finally {

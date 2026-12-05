@@ -4,6 +4,7 @@ import { AppShell } from './components/AppShell';
 import { useAuth } from './context/AuthContext';
 import { DirectoryPage } from './pages/DirectoryPage';
 import { GamesPage } from './pages/GamesPage';
+import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { PollsPage } from './pages/PollsPage';
 import { ProfilePage } from './pages/ProfilePage';
@@ -27,7 +28,7 @@ function RequireAuth() {
 function PublicOnly() {
   const { user, loading } = useAuth();
   if (loading) return <Loading />;
-  return user ? <Navigate to="/games" replace /> : <Outlet />;
+  return user ? <Navigate to="/home" replace /> : <Outlet />;
 }
 
 export function App() {
@@ -39,14 +40,17 @@ export function App() {
           <Route path="/register" element={<RegisterPage />} />
         </Route>
         <Route element={<RequireAuth />}>
-          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/home" element={<HomePage />} />
+          <Route path="/me" element={<ProfilePage />} />
+          {/* Old link, kept for bookmarks */}
+          <Route path="/profile" element={<Navigate to="/me" replace />} />
           <Route path="/polls" element={<PollsPage />} />
           <Route path="/games" element={<GamesPage />} />
           <Route path="/games/:gameId" element={<GamesPage />} />
           <Route path="/stats" element={<StatsPage />} />
           <Route path="/directory" element={<DirectoryPage />} />
         </Route>
-        <Route path="*" element={<Navigate to="/games" replace />} />
+        <Route path="*" element={<Navigate to="/home" replace />} />
       </Route>
     </Routes>
   );
