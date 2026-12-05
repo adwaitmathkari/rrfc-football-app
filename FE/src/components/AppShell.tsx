@@ -5,7 +5,6 @@ import HomeIcon from '@mui/icons-material/Home';
 import LogoutIcon from '@mui/icons-material/Logout';
 import PersonIcon from '@mui/icons-material/Person';
 import {
-  alpha,
   AppBar,
   Box,
   Button,
@@ -18,7 +17,7 @@ import {
 } from '@mui/material';
 import { Link as RouterLink, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../context/AuthContext';
-import { glass } from '../theme';
+import { glass, HAIRLINE } from '../theme';
 import { ChangePasswordDialog } from './ChangePasswordDialog';
 
 /** Pages without their own tab; they live under Me */
@@ -101,9 +100,8 @@ function FloatingNav({ current }: { current: string | false }) {
         p: 0.75,
         borderRadius: 999,
         ...glass('bar'),
-        border: `1px solid ${alpha('#fff', 0.7)}`,
-        outline: (t) => `1px solid ${alpha(t.palette.primary.main, 0.06)}`,
-        boxShadow: (t) => `0 12px 32px ${alpha(t.palette.primary.main, 0.18)}, 0 2px 6px ${alpha(t.palette.primary.main, 0.08)}`,
+        border: HAIRLINE,
+        boxShadow: '0 12px 32px rgb(var(--rrfc-shade) / 0.2), 0 2px 6px rgb(var(--rrfc-shade) / 0.1)',
       }}
     >
       {TABS.map((t) => {
@@ -121,10 +119,10 @@ function FloatingNav({ current }: { current: string | false }) {
               py: 0.75,
               borderRadius: 999,
               color: selected ? 'primary.main' : 'text.secondary',
-              bgcolor: (th) => (selected ? alpha(th.palette.primary.main, 0.1) : 'transparent'),
+              bgcolor: selected ? 'rgba(var(--mui-palette-primary-mainChannel) / 0.14)' : 'transparent',
               transition: 'background-color 180ms ease-out, color 180ms ease-out',
               '&:hover': { color: 'primary.main' },
-              '&.Mui-focusVisible': { outline: (th) => `2px solid ${th.palette.primary.main}` },
+              '&.Mui-focusVisible': { outline: '2px solid var(--mui-palette-primary-main)' },
               '& svg': { fontSize: 24 },
             }}
           >
