@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { currentUser, requireAdmin } from '../auth/middleware.js';
-import { HttpError } from '../errors.js';
+import { checkIdParam, HttpError } from '../errors.js';
 import { type Game, deleteGameWithStats, findGameById, hasScore, listGames, saveGameWithStats, toGameDto } from '../repositories/games.js';
 import { findEntryById } from '../repositories/directory.js';
 import {
@@ -17,10 +17,11 @@ import {
   updateMotmVoters,
 } from '../repositories/motm.js';
 import { type User, findUsersByIds } from '../repositories/users.js';
-import { gameEndsAt, nowIso } from '../time.js';
+import { gameEndsAt, gameStartsAt, nowIso } from '../time.js';
 import { type GameInput, gameSchema, motmVoteSchema } from '../validation.js';
 
 export const gamesRouter = Router();
+gamesRouter.param('id', checkIdParam);
 
 const startKey = (g: Game) => `${g.date}T${g.timeFrom}`;
 
@@ -90,6 +91,9 @@ gamesRouter.get('/:id', async (req, res) => {
 });
 
 async function buildGame(input: GameInput, base: Pick<Game, 'id' | 'createdBy' | 'createdAt'>): Promise<{ game: Game; squad: User[] }> {
+  if (input.score && gameStartsAt(input.date, input.timeFrom) > new Date()) {
+    throw new HttpError(400, 'A score can only be entered once the game has started');
+  }
   const { players } = input;
   const found = await findUsersByIds(players);
   if (found.length !== players.length) throw new HttpError(400, 'One or more players do not exist');
@@ -135,6 +139,9 @@ gamesRouter.put('/:id', requireAdmin, async (req, res) => {
   const id = String(req.params.id);
   const [previous, existing] = await Promise.all([findGameById(id), findMotmVote(id)]);
   if (!previous) throw new HttpError(404, 'Game not found');
+  if (input.updatedAt && input.updatedAt !== previous.updatedAt) {
+    throw new HttpError(409, 'Someone else changed this game while you were editing. Reload and try again.');
+  }
   const { game, squad } = await buildGame(input, {
     id: previous.id,
     createdBy: previous.createdBy,
@@ -148,7 +155,11 @@ gamesRouter.put('/:id', requireAdmin, async (req, res) => {
 gamesRouter.delete('/:id', requireAdmin, async (req, res) => {
   const game = await findGameById(String(req.params.id));
   if (!game) throw new HttpError(404, 'Game not found');
-  await deleteGameWithStats(game).catch(rethrowConflict);
+  await deleteGameWithStats(game).catch(async (err) => {
+    // Two deletes at once: the second finds the game already gone
+    if (!(await findGameById(game.id))) throw new HttpError(404, 'Game not found');
+    rethrowConflict(err);
+  });
   await deleteMotmVote(game.id).catch((err) => console.error('Could not delete the MOTM vote for game', game.id, err));
   res.status(204).end();
 });
