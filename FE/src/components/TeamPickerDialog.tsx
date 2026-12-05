@@ -24,7 +24,7 @@ import { api } from '../api/endpoints';
 import type { Game, Position, PublicUser } from '../api/types';
 import { blueShare, placeNewcomers, type Player, suggestTeams } from '../utils/balance';
 import { errorMessage, formatDate, type Outcome, type Team, teamsComplete } from '../utils/format';
-import { findRematch, loadRematchCap, MAX_CAP, type Rematch, saveRematchCap } from '../utils/rematch';
+import { DEFAULT_CAP, findRematch, MAX_CAP, type Rematch } from '../utils/rematch';
 import { FormGuide } from './FormGuide';
 import { WHITE_TEAM_SX } from './TeamChip';
 import { POSITION_ORDER, PositionBadges, PositionDot } from './PositionBadges';
@@ -36,6 +36,9 @@ interface Props {
   form: Map<string, Outcome[]>;
   /** Past games, to offer a rematch when (nearly) the same players played recently */
   past: Game[];
+  /** Group setting: how many players may differ for a rematch */
+  rematchCap?: number;
+  onSettingsChanged: () => void;
   onClose: () => void;
   onSaved: (game: Game) => void;
 }
@@ -49,7 +52,7 @@ const rank = (u: PublicUser | undefined) => {
 };
 
 /** Per-player Blue / – / White switches, with a live count and position mix per team. */
-export function TeamPickerDialog({ game, userOf, form, past, onClose, onSaved }: Props) {
+export function TeamPickerDialog({ game, userOf, form, past, rematchCap, onSettingsChanged, onClose, onSaved }: Props) {
   const fullScreen = useMediaQuery((theme: Theme) => theme.breakpoints.down('sm'));
   const [choice, setChoice] = useState<Record<string, Choice>>(() => {
     const initial: Record<string, Choice> = {};
@@ -62,12 +65,21 @@ export function TeamPickerDialog({ game, userOf, form, past, onClose, onSaved }:
   const [saving, setSaving] = useState(false);
   const [suggested, setSuggested] = useState(false);
   const [rematchUsed, setRematchUsed] = useState(false);
-  const [cap, setCap] = useState(loadRematchCap);
+  // Group setting; the page loads it, and a change here saves it for everyone
+  const [capChoice, setCap] = useState<number | null>(null);
+  const cap = capChoice ?? rematchCap ?? DEFAULT_CAP;
   const rematch = useMemo(() => (game.score ? null : findRematch(game.players, game.id, past, cap)), [game, past, cap]);
-  const changeCap = (n: number) => {
+  const changeCap = async (n: number) => {
+    const before = cap;
     setCap(n);
-    saveRematchCap(n);
     setRematchUsed(false);
+    try {
+      setCap((await api.updateSettings({ rematchCap: n })).rematchCap);
+      onSettingsChanged();
+    } catch (err) {
+      setCap(before);
+      setError(`Couldn't change the rematch setting: ${errorMessage(err)}`);
+    }
   };
 
   const squad = useMemo(
@@ -246,7 +258,7 @@ interface RematchProps {
   squadSize: number;
   used: boolean;
   cap: number;
-  onCapChange: (cap: number) => void;
+  onCapChange: (cap: number) => Promise<void>;
   nameOf: (id: string) => string;
   onUse: () => void;
 }
@@ -260,7 +272,7 @@ function RematchBanner({ rematch, squadSize, used, cap, onCapChange, nameOf, onU
         size="small"
         variant="standard"
         value={cap}
-        onChange={(e) => onCapChange(Number(e.target.value))}
+        onChange={(e) => void onCapChange(Number(e.target.value))}
         inputProps={{ 'aria-label': 'Players that can change for a rematch' }}
         sx={{ fontSize: 'inherit', fontWeight: 700 }}
       >
@@ -270,7 +282,7 @@ function RematchBanner({ rematch, squadSize, used, cap, onCapChange, nameOf, onU
           </MenuItem>
         ))}
       </Select>
-      {cap === 1 ? 'player is' : 'players are'} different
+      {cap === 1 ? 'player is' : 'players are'} different (for everyone)
     </Typography>
   );
   if (!rematch) {

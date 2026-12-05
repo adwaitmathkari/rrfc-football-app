@@ -14,6 +14,7 @@ import { isAdmin } from '../utils/roles';
 
 const loadUpcoming = () => api.games('upcoming');
 const loadPast = () => api.games('past');
+const loadSettings = () => api.settings();
 
 export function GamesPage() {
   const { gameId } = useParams();
@@ -21,6 +22,7 @@ export function GamesPage() {
   const { users, nameOf, userOf } = useUsers();
   const upcoming = useLoad(loadUpcoming);
   const past = useLoad(loadPast);
+  const settings = useLoad(loadSettings);
   const directory = useLoad(api.directory);
   const form = useMemo(() => recentForm(past.data ?? []), [past.data]);
   const turfs = directory.data?.turfs ?? [];
@@ -93,7 +95,7 @@ export function GamesPage() {
         />
       )}
       {pickingTeams && (
-        <TeamPickerDialog game={pickingTeams} userOf={userOf} form={form} past={past.data ?? []} onClose={() => setPickingTeams(null)} onSaved={onSaved} />
+        <TeamPickerDialog game={pickingTeams} userOf={userOf} form={form} past={past.data ?? []} rematchCap={settings.data?.rematchCap} onSettingsChanged={() => void settings.reload()} onClose={() => setPickingTeams(null)} onSaved={onSaved} />
       )}
     </Stack>
   );

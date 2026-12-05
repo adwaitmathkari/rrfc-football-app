@@ -3,19 +3,11 @@ import { gameStartsAt } from './format';
 
 /**
  * How many players may differ for a game to count as a rematch: at most this many of today's players
- * new, and at most this many from the old game missing. Admins pick 0–4 in the team picker; it's
- * remembered on their device.
+ * new, and at most this many from the old game missing. A group setting admins pick (0–4) in the
+ * team picker.
  */
 export const DEFAULT_CAP = 2;
 export const MAX_CAP = 4;
-const CAP_KEY = 'rrfc-rematch-cap';
-
-export function loadRematchCap(): number {
-  const n = Number(localStorage.getItem(CAP_KEY));
-  return localStorage.getItem(CAP_KEY) !== null && Number.isInteger(n) && n >= 0 && n <= MAX_CAP ? n : DEFAULT_CAP;
-}
-
-export const saveRematchCap = (cap: number) => localStorage.setItem(CAP_KEY, String(cap));
 const LOOKBACK_DAYS = 60;
 const MIN_SQUAD = 4;
 
