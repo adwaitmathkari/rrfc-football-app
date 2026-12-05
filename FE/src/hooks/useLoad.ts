@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api/endpoints';
 import type { PublicUser } from '../api/types';
 import { errorMessage } from '../utils/format';
+import { recentForm } from '../utils/form';
 
 /** Loads data on mount. Pass a stable function (module-level or useCallback). */
 export function useLoad<T>(load: () => Promise<T>) {
@@ -36,4 +37,12 @@ export function useUsers() {
   const nameOf = useCallback((id: string) => byId.get(id)?.name ?? 'Unknown player', [byId]);
   const userOf = useCallback((id: string) => byId.get(id), [byId]);
   return { users, nameOf, userOf, error, loading, reload };
+}
+
+const loadPastGames = () => api.games('past');
+
+/** Every player's last 5 results (W/D/L, oldest first), worked out from past games. */
+export function usePlayerForm() {
+  const { data } = useLoad(loadPastGames);
+  return useMemo(() => recentForm(data ?? []), [data]);
 }
