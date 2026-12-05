@@ -19,18 +19,33 @@ polished phone app, not an admin console.
 | Cream (page) | `#fdf6ee` | Page base under the glow |
 | Ink | `#16161a` / 60% | Body text / secondary text |
 
-The page background is cream with three blurred glows (orange top-left, red top-right, navy
-bottom) and the faded crest. Never put glass on a plain flat colour: the blur needs something
-behind it to read as glass.
+The page background is a slowly drifting gradient of crest-colour glows (orange, red, navy, and a
+warm peach) over cream. It moves with `transform` only and stops for reduced motion. Never put
+glass on a plain flat colour: the blur needs something behind it to read as glass. No logo
+wallpaper.
+
+## Light, dark and system
+
+Users pick Light, Dark or System on the Me page (stored per device by MUI; System is the
+default). Dark mode is "floodlit night": a deep navy page (`#0b1020`), smoked glass, and the same
+glows dimmed. In dark mode primary turns a lighter blue (`#9db8ff`) so the Blue team and buttons
+stay readable.
+
+- Use palette names (`primary.main`, `text.secondary`, `divider`) or the CSS variables, never raw
+  hex, so both modes work. In `sx` callbacks use `var(--mui-palette-…)`, not `theme.palette`.
+- Colours outside MUI's palette (glass, edge, shadow, glows) are `--rrfc-*` variables set per
+  mode in `theme.ts`, written as "r g b" so any opacity works: `rgb(var(--rrfc-glass) / 0.6)`.
+- Things that are literally a colour stay fixed in both modes: the White team chip, the QR code
+  backing, position badges.
 
 ## Glass
 
 Three strengths, all from `glass()` in `src/theme.ts`:
 
-- **Panel** (cards): white at 62%, `blur(20px) saturate(180%)`, 1px white hairline at 70%, soft
+- **Panel** (cards): white (light) or smoked navy (dark) at 62%, `blur(20px) saturate(180%)`, 1px white hairline at 70%, soft
   shadow. Most surfaces.
-- **Bar** (top bar, floating tab bar): white at 70%, stronger blur. Stays readable over scrolling content.
-- **Sheet** (dialogs, menus, dropdowns): white at 88%. Forms and lists need near-solid backing.
+- **Bar** (top bar, floating tab bar): 72%, stronger blur. Stays readable over scrolling content.
+- **Sheet** (dialogs, menus, dropdowns): 90%. Forms and lists need near-solid backing.
 
 Rules:
 - Text on glass must keep WCAG AA contrast; if in doubt, use a stronger strength.
