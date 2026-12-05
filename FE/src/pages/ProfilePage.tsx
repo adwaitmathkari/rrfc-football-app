@@ -235,7 +235,8 @@ function MatchHistory({ userId }: { userId: string }) {
                       <TableCell>{formatDate(g.date)}</TableCell>
                       <TableCell>{g.location}</TableCell>
                       <TableCell>
-                        <TeamChip team={team} label={team === 'blue' ? 'Blue' : 'White'} />
+                        {/* Squad games can be on the list before teams are picked */}
+                        <TeamChip team={team} label={team === 'blue' ? 'Blue' : team === 'white' ? 'White' : 'Squad'} />
                       </TableCell>
                       <TableCell>{g.score ? `${g.score.team1} – ${g.score.team2}` : '—'}</TableCell>
                       <TableCell>
