@@ -7,8 +7,8 @@ import { clubFeedSchema, clubIdsSchema } from '../validation.js';
 
 export const clubsRouter = Router();
 
-const RECENT_DAYS = 7;
-const UPCOMING_DAYS = 7;
+const RECENT_DAYS = 30;
+const UPCOMING_DAYS = 14;
 const MAX_MATCHES = 40;
 // Clubs fetched at a time (each is two ESPN requests), to stay polite and within the Lambda timeout
 const CLUB_CONCURRENCY = 3;

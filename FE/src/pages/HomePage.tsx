@@ -17,7 +17,7 @@ type Filter = 'rrfc' | 'mine' | 'friends';
 const FILTERS_KEY = 'rrfc.feedFilters';
 const DEFAULT_FILTERS: Filter[] = ['rrfc', 'mine'];
 // Coming up and Results each show up to FEED_LIMIT items, FIRST_PAGE at first.
-// Club matches cover the next / last 7 days (set on the server); RRFC games are always included.
+// Club matches cover the next 2 weeks / last month (set on the server); RRFC games are always included.
 const FEED_LIMIT = 10;
 const FIRST_PAGE = 5;
 const LIVE_REFRESH_MS = 60_000;
