@@ -13,6 +13,11 @@ export type Role = 'user' | 'admin' | 'superadmin';
 // 'deleted' users keep their name and stats so past games still show them
 export type UserStatus = 'active' | 'inactive' | 'deleted';
 export type Position = 'GK' | 'DEF' | 'MID' | 'ATT';
+/** A football club the user follows; the name is kept so it shows even if ESPN is down */
+export interface FavouriteClub {
+  id: string;
+  name: string;
+}
 
 export interface User {
   id: string;
@@ -26,6 +31,8 @@ export interface User {
   guest?: boolean;
   /** Most preferred first; absent for users who haven't set any */
   positions?: Position[];
+  /** Football clubs whose fixtures the user follows (ESPN team IDs) */
+  clubs?: FavouriteClub[];
   wins: number;
   losses: number;
   draws: number;
@@ -115,6 +122,20 @@ export async function updateProfile(id: string, changes: { name?: string; positi
   return res.Attributes as User;
 }
 
+export async function updateClubs(id: string, clubs: FavouriteClub[]): Promise<User> {
+  const res = await db.send(
+    new UpdateCommand({
+      TableName: tables.users,
+      Key: { id },
+      UpdateExpression: 'SET clubs = :clubs, updatedAt = :now',
+      ConditionExpression: 'attribute_exists(id)',
+      ExpressionAttributeValues: { ':clubs': clubs, ':now': nowIso() },
+      ReturnValues: 'ALL_NEW',
+    }),
+  );
+  return res.Attributes as User;
+}
+
 export async function updatePassword(id: string, passwordHash: string, mustChangePassword: boolean): Promise<void> {
   await db.send(
     new UpdateCommand({
@@ -165,6 +186,7 @@ export const toSelfDto = (u: User) => ({
   status: u.status,
   guest: u.guest ?? false,
   positions: u.positions ?? [],
+  clubs: u.clubs ?? [],
   wins: u.wins,
   losses: u.losses,
   draws: u.draws,
