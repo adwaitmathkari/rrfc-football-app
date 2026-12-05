@@ -123,9 +123,9 @@ export interface Motm {
   canVote: boolean;
   hasVoted: boolean;
   turnout: { voted: number; of: number };
-  /** Null while open */
+  /** Null until the vote closes */
   results: { playerId: string; votes: number }[] | null;
-  /** Empty while open; more than one on a tie */
+  /** Empty until the vote closes; more than one on a tie */
   winners: string[];
 }
 

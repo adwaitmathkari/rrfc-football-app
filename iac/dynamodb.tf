@@ -121,8 +121,10 @@ resource "aws_dynamodb_table" "motm" {
     type = "S"
   }
 
+  # Off on purpose: backups would keep the order in which votes arrived, which could undo the
+  # vote's anonymity. Votes only matter for 24 hours, so there is little to lose.
   point_in_time_recovery {
-    enabled = true
+    enabled = false
   }
 
   lifecycle {
