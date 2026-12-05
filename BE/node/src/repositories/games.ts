@@ -31,7 +31,7 @@ export async function findGameById(id: string): Promise<Game | undefined> {
 
 export const listGames = (): Promise<Game[]> => scanAll<Game>(tables.games);
 
-const hasScore = (g: Game | undefined): g is Game & { scoreTeam1: number; scoreTeam2: number } =>
+export const hasScore = (g: Game | undefined): g is Game & { scoreTeam1: number; scoreTeam2: number } =>
   g != null && g.scoreTeam1 != null && g.scoreTeam2 != null;
 
 function outcomesOf(game: Game | undefined): Map<string, Outcome> {
