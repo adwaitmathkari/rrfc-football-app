@@ -1,7 +1,7 @@
 import { alpha, createTheme } from '@mui/material';
 
 /** Colours taken from the RRFC crest: fort navy, flame red and orange. See FE/DESIGN.md. */
-export const RRFC = { navy: '#1e2a47', red: '#e2332b', orange: '#f7931e', cream: '#fdf6ee', ink: '#16161a', night: '#0b1020' };
+const RRFC = { navy: '#1e2a47', red: '#e2332b', orange: '#f7931e', cream: '#fdf6ee', ink: '#16161a', night: '#0b1020' };
 
 /**
  * Colours that change between light and dark mode but aren't part of MUI's palette.
@@ -10,9 +10,8 @@ export const RRFC = { navy: '#1e2a47', red: '#e2332b', orange: '#f7931e', cream:
 const SCHEME_VARS = {
   light: {
     '--rrfc-glass': '255 255 255',
-    '--rrfc-edge': '255 255 255',
+    '--rrfc-hairline': '255 255 255 / 0.7',
     '--rrfc-shade': '30 42 71',
-    '--rrfc-bg': RRFC.cream,
     '--rrfc-glow-a': '247 147 30 / 0.55',
     '--rrfc-glow-b': '226 51 43 / 0.38',
     '--rrfc-glow-c': '30 42 71 / 0.34',
@@ -20,9 +19,8 @@ const SCHEME_VARS = {
   },
   dark: {
     '--rrfc-glass': '24 30 50',
-    '--rrfc-edge': '255 255 255',
+    '--rrfc-hairline': '255 255 255 / 0.1',
     '--rrfc-shade': '0 0 0',
-    '--rrfc-bg': RRFC.night,
     '--rrfc-glow-a': '247 147 30 / 0.32',
     '--rrfc-glow-b': '226 51 43 / 0.36',
     '--rrfc-glow-c': '64 92 170 / 0.55',
@@ -47,7 +45,7 @@ export function glass(strength: keyof typeof STRENGTH = 'panel') {
 }
 
 /** Thin bright edge that makes glass catch the light; dimmer in dark mode. */
-export const HAIRLINE = '1px solid rgb(var(--rrfc-edge) / var(--rrfc-edge-alpha))';
+export const HAIRLINE = '1px solid rgb(var(--rrfc-hairline))';
 const SOFT_SHADOW = '0 1px 2px rgb(var(--rrfc-shade) / 0.06), 0 8px 24px rgb(var(--rrfc-shade) / 0.1)';
 const FONT = [
   '-apple-system',
@@ -101,11 +99,10 @@ export const theme = createTheme({
   components: {
     MuiCssBaseline: {
       styleOverrides: {
-        ':root': { ...SCHEME_VARS.light, '--rrfc-edge-alpha': 0.7 },
-        ':root.dark': { ...SCHEME_VARS.dark, '--rrfc-edge-alpha': 0.1 },
+        ':root': SCHEME_VARS.light,
+        ':root.dark': SCHEME_VARS.dark,
         body: {
           WebkitFontSmoothing: 'antialiased',
-          backgroundColor: 'var(--rrfc-bg)',
           minHeight: '100vh',
         },
         // Slowly drifting gradient in the crest colours, so the glass always has something to frost.
@@ -122,8 +119,10 @@ export const theme = createTheme({
             'radial-gradient(46% 38% at 55% 82%, rgb(var(--rrfc-glow-c)), transparent 70%)',
             'radial-gradient(30% 28% at 30% 70%, rgb(var(--rrfc-glow-d)), transparent 70%)',
           ].join(','),
-          animation: 'rrfc-drift 40s ease-in-out infinite alternate',
-          '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+          // Drifts only on computers: on phones every glass panel would re-blur each frame and drain the battery
+          '@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)': {
+            animation: 'rrfc-drift 40s ease-in-out infinite alternate',
+          },
         },
         '@keyframes rrfc-drift': {
           '0%': { transform: 'translate3d(0, 0, 0) rotate(0deg) scale(1)' },
