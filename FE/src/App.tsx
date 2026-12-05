@@ -2,6 +2,7 @@ import { Box, CircularProgress } from '@mui/material';
 import { Navigate, Outlet, Route, Routes } from 'react-router';
 import { AppShell } from './components/AppShell';
 import { useAuth } from './context/AuthContext';
+import { DirectoryPage } from './pages/DirectoryPage';
 import { GamesPage } from './pages/GamesPage';
 import { LoginPage } from './pages/LoginPage';
 import { PollsPage } from './pages/PollsPage';
@@ -43,6 +44,7 @@ export function App() {
           <Route path="/games" element={<GamesPage />} />
           <Route path="/games/:gameId" element={<GamesPage />} />
           <Route path="/stats" element={<StatsPage />} />
+          <Route path="/directory" element={<DirectoryPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/games" replace />} />
       </Route>

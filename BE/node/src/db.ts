@@ -15,6 +15,7 @@ export const tables = {
   users: `${config.dynamo.tablePrefix}users`,
   polls: `${config.dynamo.tablePrefix}polls`,
   games: `${config.dynamo.tablePrefix}games`,
+  directory: `${config.dynamo.tablePrefix}directory`,
 };
 
 // Fine for a small group; switch to indexed queries if tables grow large.
