@@ -4,8 +4,7 @@ import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import { Box, Card, CardActionArea, Chip, IconButton, Stack, Tooltip, Typography } from '@mui/material';
 import { Link as RouterLink } from 'react-router';
 import type { DirectoryEntry, Game } from '../api/types';
-import { relativeDay } from '../utils/clubs';
-import { outcomeFor, teamOf, teamsComplete } from '../utils/format';
+import { outcomeFor, relativeDay, teamOf, teamsComplete } from '../utils/format';
 import { gameShareText, shareToWhatsApp } from '../utils/share';
 
 interface Props {

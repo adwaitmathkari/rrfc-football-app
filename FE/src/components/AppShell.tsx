@@ -25,15 +25,15 @@ import { Link as RouterLink, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../context/AuthContext';
 import { ChangePasswordDialog } from './ChangePasswordDialog';
 
-/** Main sections. Pages without their own tab (Directory, Polls) live under Me. */
+/** Pages without their own tab; they live under Me */
+const UNDER_ME = ['/directory', '/polls'];
+
 const TABS = [
   { label: 'Home', path: '/home', icon: <HomeIcon /> },
   { label: 'Games', path: '/games', icon: <EventIcon /> },
   { label: 'Stats', path: '/stats', icon: <BarChartIcon /> },
-  { label: 'Me', path: '/me', icon: <PersonIcon />, also: ['/directory', '/polls'] },
+  { label: 'Me', path: '/me', icon: <PersonIcon />, also: UNDER_ME },
 ];
-
-const UNDER_ME = ['/directory', '/polls'];
 
 export function AppShell() {
   const { user, logout } = useAuth();
