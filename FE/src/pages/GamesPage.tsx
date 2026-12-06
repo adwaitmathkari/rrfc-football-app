@@ -6,6 +6,7 @@ import { api } from '../api/endpoints';
 import type { Game } from '../api/types';
 import { GameCard } from '../components/GameCard';
 import { GameFormDialog } from '../components/GameFormDialog';
+import { TeamPickerDialog } from '../components/TeamPickerDialog';
 import { useAuth } from '../context/AuthContext';
 import { useLoad, useUsers } from '../hooks/useLoad';
 import { isAdmin } from '../utils/roles';
@@ -16,15 +17,17 @@ const loadPast = () => api.games('past');
 export function GamesPage() {
   const { gameId } = useParams();
   const { user } = useAuth();
-  const { users, nameOf } = useUsers();
+  const { users, nameOf, userOf } = useUsers();
   const upcoming = useLoad(loadUpcoming);
   const past = useLoad(loadPast);
   // null = closed, undefined game = creating
   const [editing, setEditing] = useState<{ game?: Game } | null>(null);
+  const [pickingTeams, setPickingTeams] = useState<Game | null>(null);
   const canManage = isAdmin(user);
 
   const onSaved = () => {
     setEditing(null);
+    setPickingTeams(null);
     void upcoming.reload();
     void past.reload();
   };
@@ -40,8 +43,10 @@ export function GamesPage() {
             key={game.id}
             game={game}
             nameOf={nameOf}
+            userOf={userOf}
             highlighted={game.id === gameId}
             onEdit={canManage ? () => setEditing({ game }) : undefined}
+            onPickTeams={canManage ? () => setPickingTeams(game) : undefined}
           />
         ))}
       </Stack>
@@ -71,6 +76,9 @@ export function GamesPage() {
 
       {editing && (
         <GameFormDialog game={editing.game} users={users} onClose={() => setEditing(null)} onSaved={onSaved} />
+      )}
+      {pickingTeams && (
+        <TeamPickerDialog game={pickingTeams} userOf={userOf} onClose={() => setPickingTeams(null)} onSaved={onSaved} />
       )}
     </Stack>
   );
