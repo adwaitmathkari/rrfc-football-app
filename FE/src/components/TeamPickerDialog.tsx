@@ -1,3 +1,5 @@
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import ShuffleIcon from '@mui/icons-material/Shuffle';
 import {
   Alert,
   Box,
@@ -17,12 +19,17 @@ import {
 import { useMemo, useState } from 'react';
 import { api } from '../api/endpoints';
 import type { Game, Position, PublicUser } from '../api/types';
-import { errorMessage, type Team, teamsComplete } from '../utils/format';
+import { blueShare, type Player, suggestTeams } from '../utils/balance';
+import { errorMessage, type Outcome, type Team, teamsComplete } from '../utils/format';
+import { FormGuide } from './FormGuide';
+import { WHITE_TEAM_SX } from './TeamChip';
 import { POSITION_ORDER, PositionBadges, PositionDot } from './PositionBadges';
 
 interface Props {
   game: Game;
   userOf: (id: string) => PublicUser | undefined;
+  /** Each player's last 5 results, shown next to their name */
+  form: Map<string, Outcome[]>;
   onClose: () => void;
   onSaved: (game: Game) => void;
 }
@@ -36,7 +43,7 @@ const rank = (u: PublicUser | undefined) => {
 };
 
 /** Per-player Blue / – / White switches, with a live count and position mix per team. */
-export function TeamPickerDialog({ game, userOf, onClose, onSaved }: Props) {
+export function TeamPickerDialog({ game, userOf, form, onClose, onSaved }: Props) {
   const fullScreen = useMediaQuery((theme: Theme) => theme.breakpoints.down('sm'));
   const [choice, setChoice] = useState<Record<string, Choice>>(() => {
     const initial: Record<string, Choice> = {};
@@ -47,6 +54,7 @@ export function TeamPickerDialog({ game, userOf, onClose, onSaved }: Props) {
   });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [suggested, setSuggested] = useState(false);
 
   const squad = useMemo(
     () =>
@@ -59,6 +67,21 @@ export function TeamPickerDialog({ game, userOf, onClose, onSaved }: Props) {
   const team2 = squad.filter((id) => choice[id] === 'white');
   const unassigned = squad.length - team1.length - team2.length;
   const complete = teamsComplete({ players: squad, team1, team2 });
+  // Players the app can't look up still get a team, counted as average
+  const asPlayers = (ids: string[]): Player[] =>
+    ids.map((id) => userOf(id) ?? { id, positions: [], wins: 0, losses: 0, draws: 0 });
+  const share = blueShare(asPlayers(team1), asPlayers(team2));
+
+  /** Fill both teams fairly; pressing again gives a different fair split. */
+  const suggest = () => {
+    const { blue, white } = suggestTeams(asPlayers(squad), { blue: team1, white: team2 });
+    const next: Record<string, Choice> = {};
+    squad.forEach((id) => (next[id] = 'none'));
+    blue.forEach((id) => (next[id] = 'blue'));
+    white.forEach((id) => (next[id] = 'white'));
+    setChoice(next);
+    setSuggested(true);
+  };
 
   const problems: string[] = [];
   if (game.score && !complete) problems.push('This game has a score, so every player must be on a team.');
@@ -85,9 +108,30 @@ export function TeamPickerDialog({ game, userOf, onClose, onSaved }: Props) {
           <TeamSummary team="blue" ids={team1} userOf={userOf} />
           <TeamSummary team="white" ids={team2} userOf={userOf} />
         </Stack>
-        <Typography variant="caption" color={unassigned > 0 ? 'warning.main' : 'success.main'} sx={{ display: 'block', mt: 0.75 }}>
-          {unassigned > 0 ? `${unassigned} not on a team yet` : 'Everyone is on a team ✓'}
-        </Typography>
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', justifyContent: 'space-between', mt: 1 }}>
+          <Box>
+            <Typography variant="caption" color={unassigned > 0 ? 'warning.main' : 'success.main'} sx={{ display: 'block' }}>
+              {unassigned > 0 ? `${unassigned} not on a team yet` : 'Everyone is on a team ✓'}
+            </Typography>
+            {team1.length > 0 && team2.length > 0 && (
+              <Typography variant="caption" color="text.secondary" title="Based on each player's win rate">
+                Strength: Blue {Math.round(share * 100)}% · White {100 - Math.round(share * 100)}%
+              </Typography>
+            )}
+          </Box>
+          {!game.score && squad.length >= 2 && (
+            <Button
+              size="small"
+              variant={suggested ? 'outlined' : 'contained'}
+              color="secondary"
+              startIcon={suggested ? <ShuffleIcon /> : <AutoAwesomeIcon />}
+              onClick={suggest}
+              sx={{ flexShrink: 0 }}
+            >
+              {suggested ? 'Shuffle' : 'Suggest teams'}
+            </Button>
+          )}
+        </Stack>
       </Box>
       <DialogContent sx={{ pt: 1.5 }}>
         {error && <Alert severity="error" sx={{ mb: 1.5 }}>{error}</Alert>}
@@ -103,7 +147,10 @@ export function TeamPickerDialog({ game, userOf, onClose, onSaved }: Props) {
               >
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                   <Typography noWrap>{user?.name ?? 'Unknown player'}</Typography>
-                  <PositionBadges positions={user?.positions ?? []} />
+                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                    <PositionBadges positions={user?.positions ?? []} />
+                    <FormGuide outcomes={form.get(id)} size={14} />
+                  </Stack>
                 </Box>
                 <ToggleButtonGroup
                   exclusive
@@ -126,10 +173,9 @@ export function TeamPickerDialog({ game, userOf, onClose, onSaved }: Props) {
                     sx={{
                       px: 1.5,
                       '&.Mui-selected, &.Mui-selected:hover': {
-                        bgcolor: 'background.paper',
-                        color: 'text.primary',
+                        ...WHITE_TEAM_SX,
                         fontWeight: 800,
-                        boxShadow: (t) => `inset 0 0 0 2px ${t.palette.grey[700]}`,
+                        boxShadow: 'inset 0 0 0 2px var(--mui-palette-grey-700)',
                       },
                     }}
                   >
@@ -180,8 +226,7 @@ function TeamSummary({ team, ids, userOf }: SummaryProps) {
         borderRadius: 1,
         border: 1,
         borderColor: blue ? 'primary.main' : 'grey.400',
-        bgcolor: blue ? 'primary.main' : 'background.paper',
-        color: blue ? 'primary.contrastText' : 'text.primary',
+        ...(blue ? { bgcolor: 'primary.main', color: 'primary.contrastText' } : WHITE_TEAM_SX),
       }}
     >
       <Typography variant="subtitle2">
