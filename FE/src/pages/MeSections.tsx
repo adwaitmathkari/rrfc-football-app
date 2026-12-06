@@ -1,7 +1,10 @@
+import BrightnessAutoIcon from '@mui/icons-material/BrightnessAuto';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import DarkModeIcon from '@mui/icons-material/DarkMode';
 import EditIcon from '@mui/icons-material/Edit';
 import HowToVoteIcon from '@mui/icons-material/HowToVote';
 import MenuBookIcon from '@mui/icons-material/MenuBook';
+import LightModeIcon from '@mui/icons-material/LightMode';
 import StarIcon from '@mui/icons-material/Star';
 import {
   Button,
@@ -14,7 +17,10 @@ import {
   ListItemIcon,
   ListItemText,
   Stack,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
+  useColorScheme,
 } from '@mui/material';
 import { useState } from 'react';
 import { Link as RouterLink } from 'react-router';
@@ -76,6 +82,41 @@ export function MeLinksCard() {
           </ListItemButton>
         ))}
       </List>
+    </Card>
+  );
+}
+
+const MODES = [
+  { value: 'light', label: 'Light', icon: <LightModeIcon fontSize="small" /> },
+  { value: 'dark', label: 'Dark', icon: <DarkModeIcon fontSize="small" /> },
+  { value: 'system', label: 'System', icon: <BrightnessAutoIcon fontSize="small" /> },
+] as const;
+
+/** Light, dark, or follow the phone's setting. Remembered on this device. */
+export function AppearanceCard() {
+  const { mode, setMode } = useColorScheme();
+  return (
+    <Card>
+      <CardContent>
+        <Typography variant="h6" gutterBottom>
+          Appearance
+        </Typography>
+        <ToggleButtonGroup
+          exclusive
+          fullWidth
+          size="small"
+          value={mode ?? 'system'}
+          onChange={(_e, value: (typeof MODES)[number]['value'] | null) => value && setMode(value)}
+          aria-label="Appearance"
+        >
+          {MODES.map((m) => (
+            <ToggleButton key={m.value} value={m.value} sx={{ gap: 1, textTransform: 'none', fontWeight: 600 }}>
+              {m.icon}
+              {m.label}
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
+      </CardContent>
     </Card>
   );
 }

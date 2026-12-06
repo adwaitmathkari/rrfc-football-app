@@ -32,7 +32,7 @@ import { useLoad } from '../hooks/useLoad';
 import { errorMessage, formatDate, outcomeFor, teamOf } from '../utils/format';
 import { isAdmin } from '../utils/roles';
 import { AdminUsersCard } from './AdminUsersCard';
-import { MeLinksCard, MyClubsCard } from './MeSections';
+import { AppearanceCard, MeLinksCard, MyClubsCard } from './MeSections';
 
 export function ProfilePage() {
   const { user } = useAuth();
@@ -42,6 +42,7 @@ export function ProfilePage() {
       <ProfileCard user={user} />
       <MyClubsCard user={user} />
       <MeLinksCard />
+      <AppearanceCard />
       <MatchHistory userId={user.id} />
       {isAdmin(user) && <AdminUsersCard />}
     </Stack>
