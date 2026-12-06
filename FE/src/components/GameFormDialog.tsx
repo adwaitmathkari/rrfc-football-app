@@ -40,6 +40,8 @@ interface Props {
   onTurfAdded: () => void;
   onClose: () => void;
   onSaved: (game: Game) => void;
+  /** Editing only: called after the game is deleted */
+  onDeleted?: () => void;
 }
 
 type TurfOption = Turf | { create: string };
@@ -51,7 +53,7 @@ const turfFilter = createFilterOptions<TurfOption>({
  * Game details and squad. Teams are picked separately (TeamPickerDialog); the score can only be
  * entered once every squad player is on a team. Rendered only while open, so state starts fresh.
  */
-export function GameFormDialog({ game, users, turfs, onTurfAdded, onClose, onSaved }: Props) {
+export function GameFormDialog({ game, users, turfs, onTurfAdded, onClose, onSaved, onDeleted }: Props) {
   const fullScreen = useMediaQuery((theme: Theme) => theme.breakpoints.down('sm'));
   const [date, setDate] = useState(game?.date ?? '');
   const [timeFrom, setTimeFrom] = useState(game?.timeFrom ?? '');
@@ -63,6 +65,22 @@ export function GameFormDialog({ game, users, turfs, onTurfAdded, onClose, onSav
   const [scoreWhite, setScoreWhite] = useState(game?.score ? String(game.score.team2) : '');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+  const remove = async () => {
+    if (!game) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await api.deleteGame(game.id);
+      onDeleted?.();
+    } catch (err) {
+      setError(errorMessage(err));
+      setConfirmingDelete(false);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   // Active users, plus anyone already in this game even if they've since been deactivated
   const selectable = useMemo(
@@ -270,12 +288,31 @@ export function GameFormDialog({ game, users, turfs, onTurfAdded, onClose, onSav
             )}
           </Stack>
         </DialogContent>
-        <DialogActions>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="contained" disabled={saving || problems.length > 0}>
-            Save
-          </Button>
-        </DialogActions>
+        {confirmingDelete ? (
+          <DialogActions sx={{ flexWrap: 'wrap', gap: 1 }}>
+            <Typography variant="body2" sx={{ flex: '1 1 100%', px: 1 }}>
+              Delete this game for everyone?{game?.score ? ' Its result comes off players\' stats.' : ''} This can't be undone.
+            </Typography>
+            <Button onClick={() => setConfirmingDelete(false)} disabled={saving}>
+              Keep it
+            </Button>
+            <Button variant="contained" color="error" onClick={() => void remove()} disabled={saving}>
+              Delete game
+            </Button>
+          </DialogActions>
+        ) : (
+          <DialogActions>
+            {game && onDeleted && (
+              <Button color="error" onClick={() => setConfirmingDelete(true)} disabled={saving} sx={{ mr: 'auto' }}>
+                Delete
+              </Button>
+            )}
+            <Button onClick={onClose}>Cancel</Button>
+            <Button type="submit" variant="contained" disabled={saving || problems.length > 0}>
+              Save
+            </Button>
+          </DialogActions>
+        )}
       </form>
       {addingTurf !== null && (
         <DirectoryEntryDialog

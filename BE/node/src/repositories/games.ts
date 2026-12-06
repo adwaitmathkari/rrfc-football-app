@@ -48,8 +48,8 @@ function outcomesOf(game: Game | undefined): Map<string, Outcome> {
   return result;
 }
 
-/** Per-user change in wins/losses/draws when a game goes from `previous` to `next`. */
-function statDeltas(previous: Game | undefined, next: Game): Map<string, StatDelta> {
+/** Per-user change in wins/losses/draws when a game goes from `previous` to `next` (undefined = deleted). */
+function statDeltas(previous: Game | undefined, next: Game | undefined): Map<string, StatDelta> {
   const deltas = new Map<string, StatDelta>();
   const bump = (userId: string, outcome: Outcome, by: number) => {
     const delta = deltas.get(userId) ?? { wins: 0, losses: 0, draws: 0 };
@@ -79,7 +79,27 @@ export async function saveGameWithStats(game: Game, previous?: Game): Promise<vo
     },
   };
 
-  const statWrites = [...statDeltas(previous, game)].map(([userId, d]) => ({
+  await db.send(new TransactWriteCommand({ TransactItems: [gameWrite, ...statWrites(previous, game)] }));
+}
+
+/**
+ * Deletes the game and takes its result off player stats in one transaction.
+ * Only succeeds if the game was not modified since it was read.
+ */
+export async function deleteGameWithStats(game: Game): Promise<void> {
+  const gameDelete = {
+    Delete: {
+      TableName: tables.games,
+      Key: { id: game.id },
+      ConditionExpression: 'updatedAt = :previousUpdatedAt',
+      ExpressionAttributeValues: { ':previousUpdatedAt': game.updatedAt },
+    },
+  };
+  await db.send(new TransactWriteCommand({ TransactItems: [gameDelete, ...statWrites(game, undefined)] }));
+}
+
+function statWrites(previous: Game | undefined, next: Game | undefined) {
+  return [...statDeltas(previous, next)].map(([userId, d]) => ({
     Update: {
       TableName: tables.users,
       Key: { id: userId },
@@ -88,8 +108,6 @@ export async function saveGameWithStats(game: Game, previous?: Game): Promise<vo
       ExpressionAttributeValues: { ':wins': d.wins, ':losses': d.losses, ':draws': d.draws },
     },
   }));
-
-  await db.send(new TransactWriteCommand({ TransactItems: [gameWrite, ...statWrites] }));
 }
 
 /** Links an existing game to a turf without touching teams, score or stats. */
