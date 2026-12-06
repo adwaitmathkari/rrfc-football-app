@@ -8,6 +8,7 @@ import type { Game, Match, Poll } from '../api/types';
 import { ClubPickerDialog } from '../components/ClubPickerDialog';
 import { FeedGameCard } from '../components/FeedGameCard';
 import { MatchRow } from '../components/MatchRow';
+import { MotmVoteCard } from '../components/MotmVoteCard';
 import { PollCard } from '../components/PollCard';
 import { useAuth } from '../context/AuthContext';
 import { useLoad, useUsers } from '../hooks/useLoad';
@@ -47,6 +48,8 @@ export function HomePage() {
   const [pickingClubs, setPickingClubs] = useState(false);
   // Polls voted on during this visit stay visible (showing the vote) until the next load
   const [votedNow, setVotedNow] = useState<Set<string>>(new Set());
+  // Same for Man of the Match votes, by game id
+  const [motmVotedNow, setMotmVotedNow] = useState<Set<string>>(new Set());
 
   const polls = useLoad(loadActivePolls);
   const upcomingGames = useLoad(loadUpcoming);
@@ -114,6 +117,13 @@ export function HomePage() {
     polls.setData((list) => list?.map((p) => (p.id === updated.id ? updated : p)));
   };
 
+  // Man of the Match votes for games you played in that are still open
+  const motmToVote = (pastGames.data ?? []).filter((g) => g.motm?.open && (g.motm.canVote || motmVotedNow.has(g.id)));
+  const onMotmVoted = (updated: Game) => {
+    setMotmVotedNow((s) => new Set(s).add(updated.id));
+    pastGames.setData((list) => list?.map((g) => (g.id === updated.id ? updated : g)));
+  };
+
   const latestGame = pastGames.data?.[0];
   const comingUp = [...(rrfc ? (upcomingGames.data ?? []) : []).map(gameItem), ...clubs.upcoming.map(matchItem)].sort(
     (a, b) => a.at.localeCompare(b.at),
@@ -164,8 +174,12 @@ export function HomePage() {
         <Typography color="text.secondary">Everything's switched off. Turn on RRFC or clubs above.</Typography>
       )}
 
-      {((rrfc && needsVote.length > 0) || noClubs) && (
+      {((rrfc && (needsVote.length > 0 || motmToVote.length > 0)) || noClubs) && (
         <Section title="Needs you">
+          {rrfc &&
+            motmToVote.map((g) => (
+              <MotmVoteCard key={`motm${g.id}`} game={g} userId={user.id} nameOf={nameOf} onVoted={onMotmVoted} />
+            ))}
           {rrfc && needsVote.map((p) => <PollCard key={p.id} poll={p} nameOf={nameOf} onUpdated={onVoted} />)}
           {noClubs && (
             <Card variant="outlined">

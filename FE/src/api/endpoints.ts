@@ -43,6 +43,7 @@ export const api = {
   polls: (status: 'active' | 'closed') => request<Poll[]>('GET', `/api/polls?status=${status}`),
   createPoll: (input: CreatePollInput) => request<Poll>('POST', '/api/polls', input),
   vote: (pollId: string, optionId: string) => request<Poll>('POST', `/api/polls/${id(pollId)}/vote`, { optionId }),
+  voteMotm: (gameId: string, playerId: string) => request<Game>('POST', `/api/games/${id(gameId)}/motm`, { playerId }),
 
   games: (status: 'upcoming' | 'past') => request<Game[]>('GET', `/api/games?status=${status}`),
   createGame: (input: GameInput) => request<Game>('POST', '/api/games', input),

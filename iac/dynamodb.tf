@@ -109,6 +109,29 @@ resource "aws_dynamodb_table" "directory" {
   }
 }
 
+# Man of the Match votes, one per game (anonymous: who voted and the tallies, never who picked whom)
+resource "aws_dynamodb_table" "motm" {
+  name                        = "${local.table_prefix}motm"
+  billing_mode                = "PAY_PER_REQUEST"
+  hash_key                    = "gameId"
+  deletion_protection_enabled = true
+
+  attribute {
+    name = "gameId"
+    type = "S"
+  }
+
+  # Off on purpose: backups would keep the order in which votes arrived, which could undo the
+  # vote's anonymity. Votes only matter for 24 hours, so there is little to lose.
+  point_in_time_recovery {
+    enabled = false
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
 locals {
-  tables = [aws_dynamodb_table.users, aws_dynamodb_table.polls, aws_dynamodb_table.games, aws_dynamodb_table.directory]
+  tables = [aws_dynamodb_table.users, aws_dynamodb_table.polls, aws_dynamodb_table.games, aws_dynamodb_table.directory, aws_dynamodb_table.motm]
 }

@@ -6,6 +6,7 @@ import { Link as RouterLink } from 'react-router';
 import type { DirectoryEntry, Game } from '../api/types';
 import { outcomeFor, relativeDay, teamOf, teamsComplete } from '../utils/format';
 import { gameShareText, shareToWhatsApp } from '../utils/share';
+import { MotmLine } from './MotmVoteCard';
 
 interface Props {
   game: Game;
@@ -59,6 +60,7 @@ export function FeedGameCard({ game, userId, nameOf, turf }: Props) {
               {turf?.name ?? game.location}
             </Typography>
           </Stack>
+          <MotmLine game={game} nameOf={nameOf} />
         </CardActionArea>
         <Box sx={{ display: 'flex', alignItems: 'center', pr: 0.5 }}>
           <Tooltip title="Share to WhatsApp">

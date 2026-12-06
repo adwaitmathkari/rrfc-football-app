@@ -65,6 +65,7 @@ export const createPollSchema = z.object({
 });
 
 export const voteSchema = z.object({ optionId: z.string().min(1).max(64) });
+export const motmVoteSchema = z.object({ playerId: z.string().min(1).max(64) });
 
 // --- Directory (turfs, medical) ---
 

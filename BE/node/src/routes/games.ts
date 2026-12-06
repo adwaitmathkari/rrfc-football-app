@@ -2,35 +2,93 @@ import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { currentUser, requireAdmin } from '../auth/middleware.js';
 import { HttpError } from '../errors.js';
-import { type Game, findGameById, listGames, saveGameWithStats, toGameDto } from '../repositories/games.js';
+import { type Game, findGameById, hasScore, listGames, saveGameWithStats, toGameDto } from '../repositories/games.js';
 import { findEntryById } from '../repositories/directory.js';
-import { findUsersByIds } from '../repositories/users.js';
+import {
+  MOTM_LATEST_START_MS,
+  MOTM_OPEN_MS,
+  type MotmVote,
+  castMotmVote,
+  findMotmVote,
+  listMotmVotes,
+  openMotmVote,
+  toMotmDto,
+  updateMotmVoters,
+} from '../repositories/motm.js';
+import { type User, findUsersByIds } from '../repositories/users.js';
 import { gameEndsAt, nowIso } from '../time.js';
-import { type GameInput, gameSchema } from '../validation.js';
+import { type GameInput, gameSchema, motmVoteSchema } from '../validation.js';
 
 export const gamesRouter = Router();
 
 const startKey = (g: Game) => `${g.date}T${g.timeFrom}`;
 
+/** The game plus its Man of the Match vote, as this user sees it (null if there's no vote). */
+const withMotm = (g: Game, vote: MotmVote | undefined, userId: string) => ({
+  ...toGameDto(g),
+  motm: vote ? toMotmDto(vote, userId) : null,
+});
+
+const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
+
+/**
+ * Keeps the game's Man of the Match vote in step with the game, and returns it (undefined if none).
+ * - When a game first gets a score (within 3 days of the game), opens a vote for its squad. It opens
+ *   when the game ends (straight away if it already has) and stays open 24 hours.
+ * - If the squad or teams change before the vote closes, updates who can vote and be voted for.
+ * A failure here doesn't undo the saved game; the vote just doesn't open or update.
+ */
+async function syncMotm(game: Game, squad: User[], existing: MotmVote | undefined, previous?: Game): Promise<MotmVote | undefined> {
+  try {
+    const now = new Date();
+    const candidates = [...game.team1, ...game.team2];
+    const electorate = squad.filter((u) => !u.guest && u.status === 'active').map((u) => u.id);
+    if (existing) {
+      if (now.toISOString() >= existing.closesAt) return existing;
+      if (sameIds(candidates, existing.candidates) && sameIds(electorate, existing.electorate)) return existing;
+      return await updateMotmVoters(existing, candidates, electorate, now.toISOString());
+    }
+    if (!hasScore(game) || hasScore(previous)) return undefined;
+    const end = gameEndsAt(game.date, game.timeTo).getTime();
+    if (now.getTime() - end > MOTM_LATEST_START_MS) return undefined;
+    const opensAt = Math.max(now.getTime(), end);
+    return await openMotmVote({
+      gameId: game.id,
+      candidates,
+      electorate,
+      voterIds: [],
+      counts: Object.fromEntries(candidates.map((id) => [id, 0])),
+      opensAt: new Date(opensAt).toISOString(),
+      closesAt: new Date(opensAt + MOTM_OPEN_MS).toISOString(),
+    }) ?? (await findMotmVote(game.id));
+  } catch (err) {
+    console.error('Could not open or update the MOTM vote for game', game.id, err);
+    return existing;
+  }
+}
+
 gamesRouter.get('/', async (req, res) => {
   const status = req.query.status;
   const now = new Date();
-  const games = await listGames();
+  // Upcoming games can't have a vote yet, so skip reading the votes for them
+  const [games, votes] = await Promise.all([listGames(), status === 'upcoming' ? [] : listMotmVotes()]);
+  const voteOf = new Map(votes.map((v) => [v.gameId, v]));
+  const userId = currentUser(req).userId;
   const upcoming = games.filter((g) => gameEndsAt(g.date, g.timeTo) > now);
   const past = games.filter((g) => gameEndsAt(g.date, g.timeTo) <= now);
   upcoming.sort((a, b) => startKey(a).localeCompare(startKey(b)));
   past.sort((a, b) => startKey(b).localeCompare(startKey(a)));
   const result = status === 'upcoming' ? upcoming : status === 'past' ? past : [...upcoming, ...past];
-  res.json(result.map(toGameDto));
+  res.json(result.map((g) => withMotm(g, voteOf.get(g.id), userId)));
 });
 
 gamesRouter.get('/:id', async (req, res) => {
-  const game = await findGameById(req.params.id);
+  const [game, vote] = await Promise.all([findGameById(req.params.id), findMotmVote(req.params.id)]);
   if (!game) throw new HttpError(404, 'Game not found');
-  res.json(toGameDto(game));
+  res.json(withMotm(game, vote, currentUser(req).userId));
 });
 
-async function buildGame(input: GameInput, base: Pick<Game, 'id' | 'createdBy' | 'createdAt'>): Promise<Game> {
+async function buildGame(input: GameInput, base: Pick<Game, 'id' | 'createdBy' | 'createdAt'>): Promise<{ game: Game; squad: User[] }> {
   const { players } = input;
   const found = await findUsersByIds(players);
   if (found.length !== players.length) throw new HttpError(400, 'One or more players do not exist');
@@ -40,7 +98,7 @@ async function buildGame(input: GameInput, base: Pick<Game, 'id' | 'createdBy' |
     if (turf?.kind !== 'turf') throw new HttpError(400, 'Turf not found');
     location = turf.name;
   }
-  return {
+  const game: Game = {
     ...base,
     date: input.date,
     timeFrom: input.timeFrom,
@@ -54,6 +112,7 @@ async function buildGame(input: GameInput, base: Pick<Game, 'id' | 'createdBy' |
     scoreTeam2: input.score?.team2,
     updatedAt: nowIso(),
   };
+  return { game, squad: found };
 }
 
 function rethrowConflict(err: unknown): never {
@@ -65,20 +124,42 @@ function rethrowConflict(err: unknown): never {
 
 gamesRouter.post('/', requireAdmin, async (req, res) => {
   const input = gameSchema.parse(req.body);
-  const game = await buildGame(input, { id: randomUUID(), createdBy: currentUser(req).userId, createdAt: nowIso() });
+  const { game, squad } = await buildGame(input, { id: randomUUID(), createdBy: currentUser(req).userId, createdAt: nowIso() });
   await saveGameWithStats(game).catch(rethrowConflict);
-  res.status(201).json(toGameDto(game));
+  res.status(201).json(withMotm(game, await syncMotm(game, squad, undefined), currentUser(req).userId));
 });
 
 gamesRouter.put('/:id', requireAdmin, async (req, res) => {
   const input = gameSchema.parse(req.body);
-  const previous = await findGameById(String(req.params.id));
+  const id = String(req.params.id);
+  const [previous, existing] = await Promise.all([findGameById(id), findMotmVote(id)]);
   if (!previous) throw new HttpError(404, 'Game not found');
-  const game = await buildGame(input, {
+  const { game, squad } = await buildGame(input, {
     id: previous.id,
     createdBy: previous.createdBy,
     createdAt: previous.createdAt,
   });
   await saveGameWithStats(game, previous).catch(rethrowConflict);
-  res.json(toGameDto(game));
+  res.json(withMotm(game, await syncMotm(game, squad, existing, previous), currentUser(req).userId));
+});
+
+/** Anonymous Man of the Match vote: squad members only, one vote each, not for yourself, within 24 hours. */
+gamesRouter.post('/:id/motm', async (req, res) => {
+  const gameId = String(req.params.id);
+  const { playerId } = motmVoteSchema.parse(req.body);
+  const userId = currentUser(req).userId;
+  const [game, vote] = await Promise.all([findGameById(gameId), findMotmVote(gameId)]);
+  if (!game || !vote) throw new HttpError(404, 'There is no Man of the Match vote for this game');
+  if (playerId === userId) throw new HttpError(400, "You can't vote for yourself");
+  if (!vote.electorate.includes(userId)) throw new HttpError(403, 'Only players from this game can vote');
+  if (!vote.candidates.includes(playerId)) throw new HttpError(400, "That player wasn't in this game");
+  if (vote.voterIds.includes(userId)) throw new HttpError(409, 'You have already voted');
+  const now = new Date().toISOString();
+  if (now < vote.opensAt) throw new HttpError(409, 'Voting opens when the game ends');
+  if (now >= vote.closesAt) throw new HttpError(409, 'Voting has closed');
+  const updated = await castMotmVote(gameId, userId, playerId, now).catch((err: Error) => {
+    if (err.name === 'ConditionalCheckFailedException') throw new HttpError(409, 'You have already voted, or voting has closed');
+    throw err;
+  });
+  res.json(withMotm(game, updated, userId));
 });
