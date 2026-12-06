@@ -56,6 +56,54 @@ export const createPollSchema = z.object({
 
 export const voteSchema = z.object({ optionId: z.string().min(1).max(64) });
 
+// --- Directory (turfs, medical) ---
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .optional()
+    .transform((v) => v || undefined);
+
+export const SPECIALTIES = ['Physio', 'Sports doctor', 'Orthopaedic', 'Hospital', 'Clinic', 'Other'] as const;
+
+const directoryFields = {
+  name: z.string().trim().min(1, 'is required').max(80),
+  area: optionalText(80),
+  // https only, so a stored link can never run script when clicked
+  mapsUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .optional()
+    .transform((v) => v || undefined)
+    .refine((v) => v === undefined || /^https:\/\/\S+$/.test(v), 'must be an https:// link'),
+  phone: optionalText(20).refine((v) => v === undefined || /^\+?[\d\s-]{6,19}$/.test(v), 'must be a phone number'),
+  notes: optionalText(300),
+};
+
+export const turfSchema = z.object({
+  kind: z.literal('turf'),
+  ...directoryFields,
+  format: optionalText(20),
+  price: optionalText(40),
+  upiId: optionalText(100).refine((v) => v === undefined || /^[\w.-]{2,64}@[a-zA-Z][\w.]{1,63}$/.test(v), 'must be a UPI ID like name@bank'),
+  upiName: optionalText(50),
+});
+
+export const medicalSchema = z.object({
+  kind: z.literal('medical'),
+  ...directoryFields,
+  specialty: z.enum(SPECIALTIES),
+});
+
+export const directoryEntrySchema = z.discriminatedUnion('kind', [turfSchema, medicalSchema]);
+
+export const linkLocationsSchema = z.object({
+  locations: z.array(z.string().trim().min(1).max(100)).min(1).max(50),
+});
+
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const isRealDate = (d: string) => {
@@ -77,6 +125,8 @@ export const gameSchema = z
     timeFrom: z.string().regex(TIME, 'must be HH:mm'),
     timeTo: z.string().regex(TIME, 'must be HH:mm'),
     location: z.string().trim().min(1).max(100),
+    /** When set, the location is taken from this directory turf */
+    turfId: z.string().min(1).max(64).nullable().optional(),
     players: z.array(userId).max(40).optional(),
     team1: z.array(userId).max(20).default([]),
     team2: z.array(userId).max(20).default([]),

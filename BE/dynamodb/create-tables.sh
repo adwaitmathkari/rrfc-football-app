@@ -41,4 +41,8 @@ create_table "${PREFIX}games" \
   --attribute-definitions AttributeName=id,AttributeType=S \
   --key-schema AttributeName=id,KeyType=HASH
 
+create_table "${PREFIX}directory" \
+  --attribute-definitions AttributeName=id,AttributeType=S \
+  --key-schema AttributeName=id,KeyType=HASH
+
 echo "DynamoDB tables ready"
