@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { type Request, Router } from 'express';
-import { currentUser, requireAdmin } from '../auth/middleware.js';
+import { currentUser, isAdminRole, requireAdmin } from '../auth/middleware.js';
 import { HttpError } from '../errors.js';
 import {
   type DirectoryEntry,
@@ -18,12 +18,17 @@ import { directoryEntrySchema, linkLocationsSchema } from '../validation.js';
 
 export const directoryRouter = Router();
 
-const isAdminRole = (req: Request) => ['admin', 'superadmin'].includes(currentUser(req).role);
+/** Points the given games at the turf (and its current name), a few writes at a time. */
+async function linkGames(games: { id: string }[], turf: Pick<DirectoryEntry, 'id' | 'name'>): Promise<void> {
+  for (let i = 0; i < games.length; i += 10) {
+    await Promise.all(games.slice(i, i + 10).map((g) => setGameTurf(g.id, turf.id, turf.name)));
+  }
+}
 const normalize = (location: string) => location.trim().toLowerCase().replace(/\s+/g, ' ');
 
 /** Turfs and payment details: admins only (a wrong UPI ID sends money to the wrong person). Medical: anyone adds; creator or admin edits. */
 function assertCanEdit(req: Request, entry: Pick<DirectoryEntry, 'kind' | 'createdBy'>) {
-  if (isAdminRole(req)) return;
+  if (isAdminRole(currentUser(req).role)) return;
   if (entry.kind === 'turf') throw new HttpError(403, 'Only admins can change turfs');
   if (entry.createdBy && entry.createdBy !== currentUser(req).userId) {
     throw new HttpError(403, 'Only the person who added this, or an admin, can change it');
@@ -81,7 +86,7 @@ directoryRouter.put('/:id', async (req, res) => {
   // Games keep a copy of the turf's name (shown in match history and by the Java backend); keep it current
   if (updated.kind === 'turf' && updated.name !== existing.name) {
     const linked = (await listGames()).filter((g) => g.turfId === updated.id);
-    for (const g of linked) await setGameTurf(g.id, updated.id, updated.name);
+    await linkGames(linked, updated);
   }
   res.json(toEntryDto(updated));
 });
@@ -116,7 +121,7 @@ directoryRouter.post('/:id/link', requireAdmin, async (req, res) => {
   const { locations } = linkLocationsSchema.parse(req.body);
   const wanted = new Set(locations.map(normalize));
   const games = (await listGames()).filter((g) => !g.turfId && wanted.has(normalize(g.location)));
-  for (const g of games) await setGameTurf(g.id, turf.id, turf.name);
+  await linkGames(games, turf);
   const known = new Set((turf.aliases ?? []).map(normalize));
   await addAliases(turf.id, [...new Set(locations.map((l) => l.trim()))].filter((l) => !known.has(normalize(l))));
   res.json({ linked: games.length });
