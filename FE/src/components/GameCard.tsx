@@ -52,7 +52,7 @@ export function GameCard({ game, nameOf, userOf, turf, highlighted = false, onEd
       <CardContent>
         <Stack spacing={2}>
           <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
-            <Box>
+            <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
               <Typography variant="h6">
                 {formatDate(game.date)} · {game.timeFrom}–{game.timeTo}
               </Typography>

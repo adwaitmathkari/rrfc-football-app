@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { Router } from 'express';
 import { currentUser, requireSuperAdmin } from '../auth/middleware.js';
-import { HttpError } from '../errors.js';
+import { checkIdParam, HttpError } from '../errors.js';
 import {
   type User,
   createUser,
@@ -19,6 +19,7 @@ import { createGuestSchema, updatePositionsSchema, updateRoleSchema } from '../v
 import { BCRYPT_ROUNDS } from './auth.js';
 
 export const adminRouter = Router();
+adminRouter.param('id', checkIdParam);
 
 async function findExistingUser(id: string): Promise<User> {
   const user = await findUserById(id);

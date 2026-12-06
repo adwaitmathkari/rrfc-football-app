@@ -141,6 +141,8 @@ export interface GameInput {
   team1: string[];
   team2: string[];
   score: Score | null;
+  /** When editing: the game's updatedAt when the form opened, so the server can refuse a stale save */
+  updatedAt?: string;
 }
 
 export type EntryKind = 'turf' | 'medical';

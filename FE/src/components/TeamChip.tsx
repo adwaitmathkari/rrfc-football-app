@@ -16,5 +16,6 @@ export function TeamChip({ team, sx, ...props }: TeamChipProps) {
       : team === 'white'
         ? { ...WHITE_TEAM_SX, border: 1, borderColor: 'grey.400', '&:hover': { bgcolor: 'grey.100' } }
         : { bgcolor: 'transparent', border: '1px dashed', borderColor: 'grey.500' };
-  return <Chip size="small" {...props} sx={[teamSx, ...(Array.isArray(sx) ? sx : [sx])]} />;
+  // maxWidth: a very long name shortens with … instead of widening its card
+  return <Chip size="small" {...props} sx={[{ maxWidth: '100%' }, teamSx, ...(Array.isArray(sx) ? sx : [sx])]} />;
 }
