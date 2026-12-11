@@ -1,9 +1,21 @@
 import EditIcon from '@mui/icons-material/Edit';
 import PlaceIcon from '@mui/icons-material/Place';
-import { Box, Button, Card, CardContent, Stack, Typography } from '@mui/material';
-import { useEffect, useRef } from 'react';
+import WhatsAppIcon from '@mui/icons-material/WhatsApp';
+import {
+  Box,
+  Button,
+  Card,
+  CardContent,
+  IconButton,
+  Stack,
+  type Theme,
+  Typography,
+  useMediaQuery,
+} from '@mui/material';
+import { type ReactNode, useEffect, useRef } from 'react';
 import type { Game } from '../api/types';
 import { formatDate } from '../utils/format';
+import { gameShareText, shareToWhatsApp } from '../utils/share';
 import { TeamChip } from './TeamChip';
 
 interface Props {
@@ -41,11 +53,15 @@ export function GameCard({ game, nameOf, highlighted = false, onEdit }: Props) {
                 Match #{game.id.slice(0, 8)}
               </Typography>
             </Box>
-            {onEdit && (
-              <Button size="small" startIcon={<EditIcon />} onClick={onEdit}>
-                Edit
-              </Button>
-            )}
+            <Stack direction="row" spacing={0.5} sx={{ flexShrink: 0 }}>
+              <CardAction
+                label="Share"
+                icon={<WhatsAppIcon />}
+                color="success"
+                onClick={() => shareToWhatsApp(gameShareText(game, nameOf, `${window.location.origin}/games/${game.id}`))}
+              />
+              {onEdit && <CardAction label="Edit" icon={<EditIcon />} onClick={onEdit} />}
+            </Stack>
           </Stack>
 
           <Typography variant="h5" sx={{ textAlign: 'center' }}>
@@ -67,6 +83,27 @@ export function GameCard({ game, nameOf, highlighted = false, onEdit }: Props) {
         </Stack>
       </CardContent>
     </Card>
+  );
+}
+
+interface CardActionProps {
+  label: string;
+  icon: ReactNode;
+  color?: 'primary' | 'success';
+  onClick: () => void;
+}
+
+/** Text button on wider screens, icon-only on phones so the date line isn't squeezed. */
+function CardAction({ label, icon, color = 'primary', onClick }: CardActionProps) {
+  const compact = useMediaQuery((theme: Theme) => theme.breakpoints.down('sm'));
+  return compact ? (
+    <IconButton size="small" color={color} aria-label={label} onClick={onClick}>
+      {icon}
+    </IconButton>
+  ) : (
+    <Button size="small" color={color} startIcon={icon} onClick={onClick}>
+      {label}
+    </Button>
   );
 }
 
