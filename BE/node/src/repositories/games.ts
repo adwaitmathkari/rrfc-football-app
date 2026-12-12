@@ -11,6 +11,8 @@ export interface Game {
   location: string;
   /** Directory turf this game was played at, if linked */
   turfId?: string;
+  /** Set when the teams were picked with Rematch: the earlier game they repeat */
+  rematchOf?: { gameId: string; date: string };
   players: string[];
   team1: string[]; // Blue
   team2: string[]; // White
@@ -131,6 +133,7 @@ export const toGameDto = (g: Game) => ({
   timeTo: g.timeTo,
   location: g.location,
   turfId: g.turfId ?? null,
+  rematchOf: g.rematchOf ?? null,
   players: g.players,
   team1: g.team1,
   team2: g.team2,

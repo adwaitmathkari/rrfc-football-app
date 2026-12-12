@@ -8,6 +8,7 @@ import type {
   DirectoryInput,
   UnlinkedLocation,
   Game,
+  GroupSettings,
   GameInput,
   Poll,
   Position,
@@ -48,6 +49,8 @@ export const api = {
   games: (status: 'upcoming' | 'past') => request<Game[]>('GET', `/api/games?status=${status}`),
   createGame: (input: GameInput) => request<Game>('POST', '/api/games', input),
   updateGame: (gameId: string, input: GameInput) => request<Game>('PUT', `/api/games/${id(gameId)}`, input),
+  settings: () => request<GroupSettings>('GET', '/api/settings'),
+  updateSettings: (changes: Partial<GroupSettings>) => request<GroupSettings>('PUT', '/api/settings', changes),
   deleteGame: (gameId: string) => request<void>('DELETE', `/api/games/${id(gameId)}`),
 
   clubCatalog: () => request<ClubCatalog>('GET', '/api/clubs'),
