@@ -317,7 +317,7 @@ function RematchBanner({ rematch, squadSize, used, cap, onCapChange, nameOf, onU
   return (
     <Paper
       variant="outlined"
-      sx={{ p: 1.25, mb: 1.5, display: 'flex', gap: 1, alignItems: 'center', bgcolor: 'rgba(var(--mui-palette-secondary-mainChannel) / 0.1)', borderColor: 'secondary.main' }}
+      sx={{ p: 1.25, mb: 1.5, display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 1, alignItems: { xs: 'stretch', sm: 'center' }, bgcolor: 'rgba(var(--mui-palette-secondary-mainChannel) / 0.1)', borderColor: 'secondary.main' }}
     >
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Typography variant="subtitle2">{used ? 'Rematch teams set' : 'Rematch?'}</Typography>
