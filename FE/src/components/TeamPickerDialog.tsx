@@ -92,7 +92,7 @@ export function TeamPickerDialog({ game, userOf, form, onClose, onSaved }: Props
     setError(null);
     try {
       const { date, timeFrom, timeTo, location, turfId, players, score } = game;
-      onSaved(await api.updateGame(game.id, { date, timeFrom, timeTo, location, turfId, players, team1, team2, score }));
+      onSaved(await api.updateGame(game.id, { date, timeFrom, timeTo, location, turfId, players, team1, team2, score, updatedAt: game.updatedAt }));
     } catch (err) {
       setError(errorMessage(err));
     } finally {

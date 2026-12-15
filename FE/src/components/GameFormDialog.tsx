@@ -24,7 +24,7 @@ import {
 import { type FormEvent, useMemo, useState } from 'react';
 import { api } from '../api/endpoints';
 import type { Game, PublicUser, Turf } from '../api/types';
-import { errorMessage, teamsComplete } from '../utils/format';
+import { errorMessage, gameStartsAt, teamsComplete } from '../utils/format';
 import { DirectoryEntryDialog } from './DirectoryEntryDialog';
 import { PositionBadges } from './PositionBadges';
 
@@ -106,6 +106,7 @@ export function GameFormDialog({ game, users, turfs, onTurfAdded, onClose, onSav
   if (timeFrom && timeTo && timeTo <= timeFrom) problems.push('End time must be after start time.');
   if (hasScore && !canScore) problems.push('Pick teams for every player before entering a score.');
   if (hasScore && (scoreBlue === '' || scoreWhite === '')) problems.push('Enter both scores or neither.');
+  if (hasScore && date && timeFrom && gameStartsAt({ date, timeFrom }) > new Date()) problems.push('A score can only be entered once the game has started.');
 
   const togglePlayer = (id: string) => {
     if (selected.includes(id)) setSelected((s) => s.filter((x) => x !== id));
@@ -128,6 +129,7 @@ export function GameFormDialog({ game, users, turfs, onTurfAdded, onClose, onSav
       team1,
       team2,
       score: hasScore ? { team1: Number(scoreBlue), team2: Number(scoreWhite) } : null,
+      updatedAt: game?.updatedAt,
     };
     try {
       onSaved(game ? await api.updateGame(game.id, input) : await api.createGame(input));
