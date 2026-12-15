@@ -5,7 +5,7 @@ import { Box, Card, CardActionArea, Chip, IconButton, Stack, Tooltip, Typography
 import { Link as RouterLink } from 'react-router';
 import type { DirectoryEntry, Game } from '../api/types';
 import { outcomeFor, relativeDay, teamOf, teamsComplete } from '../utils/format';
-import { hasKickedOff, isLiveNow, scorersText } from '../utils/live';
+import { hasKickedOff, isLiveNow } from '../utils/live';
 import { gameShareText, shareToWhatsApp } from '../utils/share';
 import { MotmLine } from './MotmVoteCard';
 import { RematchChip } from './RematchChip';
@@ -23,7 +23,6 @@ const outcomeColor = { W: 'success', L: 'error', D: 'default' } as const;
 /** Compact RRFC game for the home feed; tapping it opens the full card on the Games page. */
 export function FeedGameCard({ game, userId, nameOf, turf }: Props) {
   const live = isLiveNow(game) && hasKickedOff(game);
-  const scorers = [scorersText(game.goals, 'team1', nameOf), scorersText(game.goals, 'team2', nameOf)].filter(Boolean).join(' · ');
   const team = teamOf(game, userId);
   const outcome = outcomeFor(game, userId);
   const inSquad = game.players.includes(userId);
@@ -66,14 +65,9 @@ export function FeedGameCard({ game, userId, nameOf, turf }: Props) {
               {turf?.name ?? game.location}
             </Typography>
           </Stack>
-          {scorers && (
-            <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'break-word' }}>
-              ⚽ {scorers}
-            </Typography>
-          )}
           {live && !game.score && (
             <Typography variant="body2" sx={{ color: 'error.main', fontWeight: 600 }}>
-              Kicked off · tap to follow or score
+              Kicked off · tap to follow
             </Typography>
           )}
           <MotmLine game={game} nameOf={nameOf} />

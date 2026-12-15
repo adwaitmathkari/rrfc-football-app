@@ -23,7 +23,7 @@ const DEFAULT_FILTERS: Filter[] = ['rrfc', 'mine'];
 const FEED_LIMIT = 10;
 const FIRST_PAGE = 5;
 const LIVE_REFRESH_MS = 60_000;
-const RRFC_LIVE_REFRESH_MS = 15_000;
+const RRFC_LIVE_REFRESH_MS = 10 * 60_000;
 
 function loadFilters(): Set<Filter> {
   try {
@@ -76,7 +76,7 @@ export function HomePage() {
     return () => clearInterval(timer);
   }, [hasLive, loadClubFeed, setClubFeed]);
 
-  // While an RRFC game is live, refresh its score every 15 seconds
+  // While an RRFC game is live, refresh its score every 10 minutes
   const { setData: setUpcoming } = upcomingGames;
   const { setData: setPast } = pastGames;
   const rrfcLive = [...(upcomingGames.data ?? []), ...(pastGames.data ?? [])].some((g) => isLiveNow(g) && hasKickedOff(g));

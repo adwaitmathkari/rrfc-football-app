@@ -28,7 +28,7 @@ const COLUMNS: { key: SortKey; label: string }[] = [
 export function StatsPage() {
   const { user } = useAuth();
   const { users, error, loading } = useUsers();
-  const { form, motm, goals } = usePastGameStats();
+  const { form, motm } = usePastGameStats();
   const [sortKey, setSortKey] = useState<SortKey>('wins');
   const [direction, setDirection] = useState<'asc' | 'desc'>('desc');
 
@@ -74,9 +74,6 @@ export function StatsPage() {
                   </TableSortLabel>
                 </TableCell>
               ))}
-              <TableCell align="right" title="Goals recorded on the live screen">
-                Goals
-              </TableCell>
               <TableCell align="right" title="Man of the Match awards">
                 MOTM
               </TableCell>
@@ -97,7 +94,6 @@ export function StatsPage() {
                 <TableCell align="right">{u.wins}</TableCell>
                 <TableCell align="right">{u.losses}</TableCell>
                 <TableCell align="right">{u.draws}</TableCell>
-                <TableCell align="right">{goals.get(u.id) ?? 0}</TableCell>
                 <TableCell align="right">{motm.get(u.id) ?? 0}</TableCell>
                 <TableCell align="center" sx={{ whiteSpace: 'nowrap' }}>
                   <FormGuide outcomes={form.get(u.id)} />

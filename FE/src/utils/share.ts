@@ -1,6 +1,5 @@
 import type { DirectoryEntry, Game } from '../api/types';
 import { formatDate, teamsComplete, shortDate } from './format';
-import { scorersText } from './live';
 import { mapsLink } from './upi';
 
 /** WhatsApp-formatted game summary (*bold* is WhatsApp markup). With a turf, adds directions and who to pay. */
@@ -22,10 +21,6 @@ export function gameShareText(
   }
   if (game.score) {
     lines.push('', `🏁 *${game.fullTime || !game.goals.length ? 'Final' : 'Live'}*: Blue ${game.score.team1} – ${game.score.team2} White`);
-    const blue = scorersText(game.goals, 'team1', nameOf);
-    const white = scorersText(game.goals, 'team2', nameOf);
-    if (blue) lines.push(`⚽ Blue: ${blue}`);
-    if (white) lines.push(`⚽ White: ${white}`);
   }
   if (turf?.upiId) lines.push('', `💸 Pay: ${turf.upiId}${turf.price ? ` (${turf.price})` : ''}`);
   return lines.join('\n');

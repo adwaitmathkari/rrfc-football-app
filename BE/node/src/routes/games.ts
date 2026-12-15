@@ -203,8 +203,6 @@ gamesRouter.post('/:id/motm', async (req, res) => {
 
 // --- Live scoring ---
 
-/** Players can record goals from kick-off until this long after the game ends; admins any time after kick-off. */
-const PLAYER_SCORING_AFTER_END_MS = 3 * 60 * 60 * 1000;
 /** Two phones tapping at once: the loser re-reads the game and tries again, up to this many times. */
 const LIVE_RETRIES = 6;
 
@@ -218,11 +216,12 @@ function scoreFromGoals(goals: Goal[], fullTime: boolean): Pick<Game, 'scoreTeam
 }
 
 /**
- * Applies a live change to a game: checks who may score, saves the game and stats together,
+ * Applies a live change to a game (admins only, from kick-off), saves the game and stats together,
  * and retries a couple of times when two phones tap at the same moment.
  */
 async function changeLive(req: Request, change: (game: Game, userId: string) => Game) {
   const { userId, role } = currentUser(req);
+  if (!isAdminRole(role)) throw new HttpError(403, 'Only admins can record goals');
   const id = String(req.params.id);
   for (let attempt = 0; ; attempt++) {
     const [previous, existing] = await Promise.all([findGameById(id), findMotmVote(id)]);
@@ -230,12 +229,6 @@ async function changeLive(req: Request, change: (game: Game, userId: string) => 
     const now = Date.now();
     if (gameStartsAt(previous.date, previous.timeFrom).getTime() > now) {
       throw new HttpError(409, 'Live scoring starts at kick-off');
-    }
-    if (!isAdminRole(role)) {
-      if (!previous.players.includes(userId)) throw new HttpError(403, 'Only players in this game can record goals');
-      if (now - gameEndsAt(previous.date, previous.timeTo).getTime() > PLAYER_SCORING_AFTER_END_MS) {
-        throw new HttpError(403, 'Live scoring has closed for this game. Ask an admin to fix the score.');
-      }
     }
     if (previous.team1.length + previous.team2.length !== previous.players.length) {
       throw new HttpError(409, 'Pick the teams before scoring');

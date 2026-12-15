@@ -24,15 +24,19 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link as RouterLink, useParams } from 'react-router';
 import { api } from '../api/endpoints';
 import type { Game, Goal } from '../api/types';
+import { ScorersButton } from '../components/ScorersButton';
 import { WHITE_TEAM_SX } from '../components/TeamChip';
 import { useAuth } from '../context/AuthContext';
 import { useLoad, useUsers } from '../hooks/useLoad';
 import { errorMessage, formatDate } from '../utils/format';
-import { buzz, goalMinute, hasKickedOff, scorersText } from '../utils/live';
+import { buzz, goalMinute, hasKickedOff } from '../utils/live';
 import { isAdmin } from '../utils/roles';
 import { gameShareText, shareToWhatsApp } from '../utils/share';
 
-const REFRESH_MS = 5_000;
+/** People following along get a fresh score every 10 minutes (or when they reopen the page). */
+const REFRESH_MS = 10 * 60_000;
+/** Latest goals shown under the buttons, for a quick undo; the full list is in Scorers. */
+const RECENT_GOALS = 3;
 type TeamKey = Goal['team'];
 const TEAM_NAME: Record<TeamKey, string> = { team1: 'Blue', team2: 'White' };
 
@@ -65,8 +69,7 @@ export function LiveMatchPage() {
   if (error || !game) return <Alert severity="error">{error ?? 'Game not found'}</Alert>;
 
   const kickedOff = hasKickedOff(game);
-  const inSquad = !!user && game.players.includes(user.id);
-  const canScore = (isAdmin(user) || inSquad) && kickedOff;
+  const canScore = isAdmin(user) && kickedOff;
   const score = game.score ?? { team1: 0, team2: 0 };
 
   const run = async (action: () => Promise<Game>) => {
@@ -124,12 +127,15 @@ export function LiveMatchPage() {
       <Card variant="outlined">
         <CardContent>
           <Stack direction="row" sx={{ alignItems: 'stretch' }}>
-            <TeamScore team="team1" goals={score.team1} scorers={scorersText(game.goals, 'team1', nameOf)} />
+            <TeamScore team="team1" goals={score.team1} />
             <Typography variant="h3" sx={{ alignSelf: 'center', px: 1, color: 'text.secondary' }}>
               –
             </Typography>
-            <TeamScore team="team2" goals={score.team2} scorers={scorersText(game.goals, 'team2', nameOf)} />
+            <TeamScore team="team2" goals={score.team2} />
           </Stack>
+          <Box sx={{ textAlign: 'center', mt: 1 }}>
+            <ScorersButton game={game} nameOf={nameOf} />
+          </Box>
         </CardContent>
       </Card>
 
@@ -161,7 +167,7 @@ export function LiveMatchPage() {
       )}
       {kickedOff && !canScore && !game.fullTime && (
         <Typography variant="body2" color="text.secondary">
-          The score updates by itself. Players in this game can add goals.
+          Admins record the goals. The score here refreshes every 10 minutes, or when you reopen this page.
         </Typography>
       )}
 
@@ -257,7 +263,7 @@ function StatusChip({ game, kickedOff }: { game: Game; kickedOff: boolean }) {
   );
 }
 
-function TeamScore({ team, goals, scorers }: { team: TeamKey; goals: number; scorers: string }) {
+function TeamScore({ team, goals }: { team: TeamKey; goals: number }) {
   return (
     <Box sx={{ flex: 1, minWidth: 0, textAlign: 'center' }}>
       <Typography
@@ -274,11 +280,6 @@ function TeamScore({ team, goals, scorers }: { team: TeamKey; goals: number; sco
       <Typography sx={{ fontSize: '4rem', fontWeight: 800, lineHeight: 1.1 }} aria-label={`${TEAM_NAME[team]} ${goals}`}>
         {goals}
       </Typography>
-      {scorers && (
-        <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'break-word' }}>
-          ⚽ {scorers}
-        </Typography>
-      )}
     </Box>
   );
 }
@@ -298,10 +299,10 @@ function Timeline({
   return (
     <Box>
       <Typography variant="overline" color="text.secondary">
-        Goals
+        Latest goals
       </Typography>
       <Stack spacing={0.5}>
-        {[...game.goals].reverse().map((goal) => (
+        {game.goals.slice(-RECENT_GOALS).reverse().map((goal) => (
           <Stack key={goal.id} direction="row" spacing={1} sx={{ alignItems: 'center', minHeight: 40 }}>
             <Typography variant="body2" color="text.secondary" sx={{ width: 36, flexShrink: 0 }}>
               {goalMinute(game, goal)}

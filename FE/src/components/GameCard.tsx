@@ -19,12 +19,13 @@ import { type ReactNode, useEffect, useRef } from 'react';
 import { Link as RouterLink } from 'react-router';
 import type { DirectoryEntry, Game, PublicUser } from '../api/types';
 import { formatDate, type Team, teamsComplete } from '../utils/format';
-import { isLiveNow, scorersText } from '../utils/live';
+import { isLiveNow } from '../utils/live';
 import { gameShareText, shareToWhatsApp } from '../utils/share';
 import { mapsLink } from '../utils/upi';
 import { MotmLine } from './MotmVoteCard';
 import { PositionDot } from './PositionBadges';
 import { RematchChip } from './RematchChip';
+import { ScorersButton } from './ScorersButton';
 import { TeamChip } from './TeamChip';
 
 interface Props {
@@ -94,7 +95,8 @@ export function GameCard({ game, nameOf, userOf, turf, highlighted = false, onEd
           <Typography variant="h5" sx={{ textAlign: 'center' }}>
             {game.score ? (
               <>
-                Blue <strong>{game.score.team1}</strong> – <strong>{game.score.team2}</strong> White
+                Blue <strong>{game.score.team1}</strong> – <strong>{game.score.team2}</strong> White{' '}
+                <ScorersButton game={game} nameOf={nameOf} />
               </>
             ) : (
               <Typography component="span" color="text.secondary">
@@ -102,18 +104,6 @@ export function GameCard({ game, nameOf, userOf, turf, highlighted = false, onEd
               </Typography>
             )}
           </Typography>
-          {game.goals.length > 0 && (
-            <Stack direction="row" spacing={2} sx={{ justifyContent: 'center', textAlign: 'center' }}>
-              {(['team1', 'team2'] as const).map((t) => {
-                const text = scorersText(game.goals, t, nameOf);
-                return (
-                  <Typography key={t} variant="body2" color="text.secondary" sx={{ flex: 1, minWidth: 0, overflowWrap: 'break-word' }}>
-                    {text && `⚽ ${text}`}
-                  </Typography>
-                );
-              })}
-            </Stack>
-          )}
           {isLiveNow(game) && (
             <Button
               component={RouterLink}
@@ -123,7 +113,7 @@ export function GameCard({ game, nameOf, userOf, turf, highlighted = false, onEd
               startIcon={<SportsSoccerIcon />}
               sx={{ alignSelf: 'center' }}
             >
-              {game.score ? 'Live score' : 'Open live scoring'}
+              {onEdit ? 'Live scoring' : 'Live score'}
             </Button>
           )}
           {game.motm && (

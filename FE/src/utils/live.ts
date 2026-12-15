@@ -17,28 +17,6 @@ export function isLiveNow(game: Game, now = new Date()): boolean {
 /** True once the game has kicked off (goals can be recorded). */
 export const hasKickedOff = (game: Game, now = new Date()) => now >= gameStartsAt(game);
 
-/** "Rahul 2, Omkar, Own goal/unknown 1" for one team's goals, in the order they first scored. */
-export function scorersText(goals: Goal[], team: Goal['team'], nameOf: (id: string) => string): string {
-  const counts = new Map<string, number>();
-  for (const g of goals) {
-    if (g.team !== team) continue;
-    const key = g.scorerId ?? '';
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  return [...counts]
-    .map(([id, n]) => `${id ? nameOf(id) : 'Unknown'}${n > 1 ? ` ${n}` : ''}`)
-    .join(', ');
-}
-
-/** Goals per player across games. */
-export function goalCounts(games: Game[]): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const game of games) {
-    for (const g of game.goals ?? []) if (g.scorerId) counts.set(g.scorerId, (counts.get(g.scorerId) ?? 0) + 1);
-  }
-  return counts;
-}
-
 /** Minute of the game a goal came in, counted from kick-off ("12'"); empty if before kick-off. */
 export function goalMinute(game: Game, goal: Goal): string {
   const mins = Math.floor((new Date(goal.at).getTime() - gameStartsAt(game).getTime()) / 60000) + 1;
