@@ -14,7 +14,8 @@ import {
 } from '@mui/material';
 import { useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { useUsers } from '../hooks/useLoad';
+import { FormGuide } from '../components/FormGuide';
+import { usePlayerForm, useUsers } from '../hooks/useLoad';
 
 type SortKey = 'wins' | 'losses' | 'draws';
 
@@ -27,6 +28,7 @@ const COLUMNS: { key: SortKey; label: string }[] = [
 export function StatsPage() {
   const { user } = useAuth();
   const { users, error, loading } = useUsers();
+  const form = usePlayerForm();
   const [sortKey, setSortKey] = useState<SortKey>('wins');
   const [direction, setDirection] = useState<'asc' | 'desc'>('desc');
 
@@ -72,6 +74,9 @@ export function StatsPage() {
                   </TableSortLabel>
                 </TableCell>
               ))}
+              <TableCell align="center" title="Last 5 games, newest on the right">
+                Form
+              </TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -86,6 +91,9 @@ export function StatsPage() {
                 <TableCell align="right">{u.wins}</TableCell>
                 <TableCell align="right">{u.losses}</TableCell>
                 <TableCell align="right">{u.draws}</TableCell>
+                <TableCell align="center" sx={{ whiteSpace: 'nowrap' }}>
+                  <FormGuide outcomes={form.get(u.id)} />
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

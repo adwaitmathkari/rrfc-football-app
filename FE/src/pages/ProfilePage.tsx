@@ -24,11 +24,12 @@ import { Link as RouterLink } from 'react-router';
 import { api } from '../api/endpoints';
 import type { Position, User } from '../api/types';
 import { ChangePasswordDialog } from '../components/ChangePasswordDialog';
+import { FormGuide } from '../components/FormGuide';
 import { POSITION_META, PositionDot } from '../components/PositionBadges';
 import { PositionsEditor } from '../components/PositionsEditor';
 import { TeamChip } from '../components/TeamChip';
 import { useAuth } from '../context/AuthContext';
-import { useLoad } from '../hooks/useLoad';
+import { useLoad, usePlayerForm } from '../hooks/useLoad';
 import { errorMessage, formatDate, outcomeFor, teamOf } from '../utils/format';
 import { isAdmin } from '../utils/roles';
 import { AdminUsersCard } from './AdminUsersCard';
@@ -71,6 +72,8 @@ function ProfileCard({ user }: { user: User }) {
   };
 
   const played = user.wins + user.losses + user.draws;
+
+  const form = usePlayerForm().get(user.id);
 
   return (
     <Card>
@@ -122,6 +125,10 @@ function ProfileCard({ user }: { user: User }) {
             Played {played} · <strong>{user.wins}</strong> W · <strong>{user.losses}</strong> L ·{' '}
             <strong>{user.draws}</strong> D
           </Typography>
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+            <Typography color="text.secondary">Form</Typography>
+            <FormGuide outcomes={form} />
+          </Stack>
 
           <MyPositions user={user} />
 
