@@ -1,6 +1,7 @@
 import EditIcon from '@mui/icons-material/Edit';
 import GroupsIcon from '@mui/icons-material/Groups';
 import PlaceIcon from '@mui/icons-material/Place';
+import SportsSoccerIcon from '@mui/icons-material/SportsSoccer';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import {
   Box,
@@ -15,8 +16,10 @@ import {
   useMediaQuery,
 } from '@mui/material';
 import { type ReactNode, useEffect, useRef } from 'react';
+import { Link as RouterLink } from 'react-router';
 import type { DirectoryEntry, Game, PublicUser } from '../api/types';
 import { formatDate, type Team, teamsComplete } from '../utils/format';
+import { isLiveNow, scorersText } from '../utils/live';
 import { gameShareText, shareToWhatsApp } from '../utils/share';
 import { mapsLink } from '../utils/upi';
 import { MotmLine } from './MotmVoteCard';
@@ -99,6 +102,30 @@ export function GameCard({ game, nameOf, userOf, turf, highlighted = false, onEd
               </Typography>
             )}
           </Typography>
+          {game.goals.length > 0 && (
+            <Stack direction="row" spacing={2} sx={{ justifyContent: 'center', textAlign: 'center' }}>
+              {(['team1', 'team2'] as const).map((t) => {
+                const text = scorersText(game.goals, t, nameOf);
+                return (
+                  <Typography key={t} variant="body2" color="text.secondary" sx={{ flex: 1, minWidth: 0, overflowWrap: 'break-word' }}>
+                    {text && `⚽ ${text}`}
+                  </Typography>
+                );
+              })}
+            </Stack>
+          )}
+          {isLiveNow(game) && (
+            <Button
+              component={RouterLink}
+              to={`/games/${game.id}/live`}
+              variant="contained"
+              color="error"
+              startIcon={<SportsSoccerIcon />}
+              sx={{ alignSelf: 'center' }}
+            >
+              {game.score ? 'Live score' : 'Open live scoring'}
+            </Button>
+          )}
           {game.motm && (
             <Box sx={{ textAlign: 'center' }}>
               <MotmLine game={game} nameOf={nameOf} />

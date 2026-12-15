@@ -70,6 +70,11 @@ export const settingsSchema = z
   .refine((s) => s.rematchCap !== undefined, 'nothing to change');
 
 export const voteSchema = z.object({ optionId: z.string().min(1).max(64) });
+export const MAX_GOALS = 60;
+export const goalSchema = z.object({
+  team: z.enum(['team1', 'team2']),
+  scorerId: z.string().min(1).max(64).nullable().default(null),
+});
 export const motmVoteSchema = z.object({ playerId: z.string().min(1).max(64) });
 
 // --- Directory (turfs, medical) ---

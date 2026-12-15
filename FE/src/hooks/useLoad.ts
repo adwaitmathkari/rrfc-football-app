@@ -3,6 +3,7 @@ import { api } from '../api/endpoints';
 import type { PublicUser } from '../api/types';
 import { errorMessage } from '../utils/format';
 import { motmCounts, recentForm } from '../utils/form';
+import { goalCounts } from '../utils/live';
 
 /** Loads data on mount. Pass a stable function (module-level or useCallback). */
 export function useLoad<T>(load: () => Promise<T>) {
@@ -39,10 +40,12 @@ export function useUsers() {
   return { users, nameOf, userOf, error, loading, reload };
 }
 
-const loadPastGames = () => api.games('past');
+// Past games plus any game still on that already has a score (live scoring), so goals and results count straight away
+const loadPastGames = () =>
+  Promise.all([api.games('past'), api.games('upcoming')]).then(([past, upcoming]) => [...upcoming.filter((g) => g.score), ...past]);
 
-/** Worked out from past games: every player's last 5 results (W/D/L, oldest first) and Man of the Match awards. */
+/** Worked out from past games: every player's last 5 results (W/D/L, oldest first), Man of the Match awards and goals. */
 export function usePastGameStats() {
   const { data } = useLoad(loadPastGames);
-  return useMemo(() => ({ form: recentForm(data ?? []), motm: motmCounts(data ?? []) }), [data]);
+  return useMemo(() => ({ form: recentForm(data ?? []), motm: motmCounts(data ?? []), goals: goalCounts(data ?? []) }), [data]);
 }
