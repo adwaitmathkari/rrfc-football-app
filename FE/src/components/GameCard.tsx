@@ -21,6 +21,7 @@ import { gameShareText, shareToWhatsApp } from '../utils/share';
 import { mapsLink } from '../utils/upi';
 import { MotmLine } from './MotmVoteCard';
 import { PositionDot } from './PositionBadges';
+import { RematchChip } from './RematchChip';
 import { TeamChip } from './TeamChip';
 
 interface Props {
@@ -66,9 +67,12 @@ export function GameCard({ game, nameOf, userOf, turf, highlighted = false, onEd
                   <Typography variant="body2">{game.location}</Typography>
                 )}
               </Stack>
-              <Typography variant="caption" color="text.secondary">
-                Match #{game.id.slice(0, 8)}
-              </Typography>
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                <Typography variant="caption" color="text.secondary">
+                  Match #{game.id.slice(0, 8)}
+                </Typography>
+                {game.rematchOf && <RematchChip rematchOf={game.rematchOf} />}
+              </Stack>
             </Box>
             <Stack direction="row" spacing={0.5} sx={{ flexShrink: 0 }}>
               <CardAction

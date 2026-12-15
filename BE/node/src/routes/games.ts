@@ -90,7 +90,11 @@ gamesRouter.get('/:id', async (req, res) => {
   res.json(withMotm(game, vote, currentUser(req).userId));
 });
 
-async function buildGame(input: GameInput, base: Pick<Game, 'id' | 'createdBy' | 'createdAt'>): Promise<{ game: Game; squad: User[] }> {
+async function buildGame(
+  input: GameInput,
+  base: Pick<Game, 'id' | 'createdBy' | 'createdAt'>,
+  previous?: Game,
+): Promise<{ game: Game; squad: User[] }> {
   if (input.score && gameStartsAt(input.date, input.timeFrom) > new Date()) {
     throw new HttpError(400, 'A score can only be entered once the game has started');
   }
@@ -103,6 +107,15 @@ async function buildGame(input: GameInput, base: Pick<Game, 'id' | 'createdBy' |
     if (turf?.kind !== 'turf') throw new HttpError(400, 'Turf not found');
     location = turf.name;
   }
+  let rematchOf = input.rematchOf === undefined ? previous?.rematchOf : undefined;
+  if (input.rematchOf) {
+    if (input.rematchOf === previous?.rematchOf?.gameId) rematchOf = previous.rematchOf;
+    else {
+      const earlier = input.rematchOf === base.id ? undefined : await findGameById(input.rematchOf);
+      if (!earlier) throw new HttpError(400, 'The game this is a rematch of was not found');
+      rematchOf = { gameId: earlier.id, date: earlier.date };
+    }
+  }
   const game: Game = {
     ...base,
     date: input.date,
@@ -110,6 +123,7 @@ async function buildGame(input: GameInput, base: Pick<Game, 'id' | 'createdBy' |
     timeTo: input.timeTo,
     location,
     ...(input.turfId && { turfId: input.turfId }),
+    ...(rematchOf && { rematchOf }),
     players,
     team1: input.team1,
     team2: input.team2,
@@ -146,7 +160,7 @@ gamesRouter.put('/:id', requireAdmin, async (req, res) => {
     id: previous.id,
     createdBy: previous.createdBy,
     createdAt: previous.createdAt,
-  });
+  }, previous);
   await saveGameWithStats(game, previous).catch(rethrowConflict);
   res.json(withMotm(game, await syncMotm(game, squad, existing, previous), currentUser(req).userId));
 });

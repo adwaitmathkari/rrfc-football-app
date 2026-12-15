@@ -101,6 +101,8 @@ export interface Game {
   location: string;
   /** Directory turf this game is linked to, if any */
   turfId: string | null;
+  /** Set when the teams were picked with Rematch: the earlier game they repeat */
+  rematchOf: { gameId: string; date: string } | null;
   players: string[];
   /** Blue */
   team1: string[];
@@ -141,8 +143,16 @@ export interface GameInput {
   team1: string[];
   team2: string[];
   score: Score | null;
+  /** Earlier game these teams repeat (Rematch); null clears it, omitted keeps it */
+  rematchOf?: string | null;
   /** When editing: the game's updatedAt when the form opened, so the server can refuse a stale save */
   updatedAt?: string;
+}
+
+/** Group-wide settings; admins change them */
+export interface GroupSettings {
+  /** Rematch is offered when at most this many players differ from an earlier game (0–4) */
+  rematchCap: number;
 }
 
 export type EntryKind = 'turf' | 'medical';

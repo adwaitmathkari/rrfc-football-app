@@ -1,0 +1,40 @@
+import { GetCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import { db, tables } from '../db.js';
+import { nowIso } from '../time.js';
+
+/** Group-wide settings that admins change; one item in the settings table. */
+export interface GroupSettings {
+  /** Rematch is offered when at most this many players differ from an earlier game (0–4) */
+  rematchCap: number;
+}
+
+export const DEFAULT_SETTINGS: GroupSettings = { rematchCap: 2 };
+const KEY = { id: 'group' };
+
+/** Never fails: if the table is missing or a read fails, the defaults apply. */
+export async function getSettings(): Promise<GroupSettings> {
+  try {
+    const res = await db.send(new GetCommand({ TableName: tables.settings, Key: KEY }));
+    return { ...DEFAULT_SETTINGS, ...(res.Item as Partial<GroupSettings> | undefined) };
+  } catch (err) {
+    console.error('Could not read group settings; using defaults', err);
+    return DEFAULT_SETTINGS;
+  }
+}
+
+export async function updateSettings(changes: Partial<GroupSettings>, userId: string): Promise<GroupSettings> {
+  const entries = Object.entries(changes).filter(([, v]) => v !== undefined);
+  const res = await db.send(
+    new UpdateCommand({
+      TableName: tables.settings,
+      Key: KEY,
+      UpdateExpression: `SET ${[...entries.map((_, i) => `#k${i} = :v${i}`), 'updatedAt = :now', 'updatedBy = :by'].join(', ')}`,
+      ExpressionAttributeNames: Object.fromEntries(entries.map(([k], i) => [`#k${i}`, k])),
+      ExpressionAttributeValues: { ...Object.fromEntries(entries.map(([, v], i) => [`:v${i}`, v])), ':now': nowIso(), ':by': userId },
+      ReturnValues: 'ALL_NEW',
+    }),
+  );
+  return { ...DEFAULT_SETTINGS, ...(res.Attributes as Partial<GroupSettings>) };
+}
+
+export const toSettingsDto = (s: GroupSettings) => ({ rematchCap: s.rematchCap });
