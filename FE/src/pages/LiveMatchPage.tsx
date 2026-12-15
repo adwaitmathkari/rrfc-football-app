@@ -28,7 +28,7 @@ import { ScorersButton } from '../components/ScorersButton';
 import { WHITE_TEAM_SX } from '../components/TeamChip';
 import { useAuth } from '../context/AuthContext';
 import { useLoad, useUsers } from '../hooks/useLoad';
-import { errorMessage, formatDate } from '../utils/format';
+import { errorMessage, formatDate, teamsComplete } from '../utils/format';
 import { buzz, goalMinute, hasKickedOff } from '../utils/live';
 import { isAdmin } from '../utils/roles';
 import { gameShareText, shareToWhatsApp } from '../utils/share';
@@ -69,7 +69,8 @@ export function LiveMatchPage() {
   if (error || !game) return <Alert severity="error">{error ?? 'Game not found'}</Alert>;
 
   const kickedOff = hasKickedOff(game);
-  const canScore = isAdmin(user) && kickedOff;
+  const teamsPicked = teamsComplete(game) && game.players.length > 0;
+  const canScore = isAdmin(user) && kickedOff && teamsPicked;
   const score = game.score ?? { team1: 0, team2: 0 };
 
   const run = async (action: () => Promise<Game>) => {
@@ -162,10 +163,13 @@ export function LiveMatchPage() {
         </Stack>
       )}
 
+      {isAdmin(user) && !teamsPicked && (
+        <Alert severity="info">Pick the teams first (Games → Teams), then come back here to score.</Alert>
+      )}
       {!kickedOff && (
         <Typography color="text.secondary">Goals can be added from kick-off at {game.timeFrom}.</Typography>
       )}
-      {kickedOff && !canScore && !game.fullTime && (
+      {kickedOff && !isAdmin(user) && !game.fullTime && (
         <Typography variant="body2" color="text.secondary">
           Admins record the goals. The score here refreshes every 10 minutes, or when you reopen this page.
         </Typography>

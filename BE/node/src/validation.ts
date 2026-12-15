@@ -75,6 +75,7 @@ export const goalSchema = z.object({
   team: z.enum(['team1', 'team2']),
   scorerId: z.string().min(1).max(64).nullable().default(null),
 });
+export const fullTimeSchema = z.object({ fullTime: z.boolean().default(true) });
 export const motmVoteSchema = z.object({ playerId: z.string().min(1).max(64) });
 
 // --- Directory (turfs, medical) ---

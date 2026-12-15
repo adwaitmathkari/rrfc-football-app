@@ -18,7 +18,7 @@ import {
 } from '../repositories/motm.js';
 import { type User, findUsersByIds } from '../repositories/users.js';
 import { gameEndsAt, gameStartsAt, nowIso } from '../time.js';
-import { type GameInput, MAX_GOALS, gameSchema, goalSchema, motmVoteSchema } from '../validation.js';
+import { type GameInput, MAX_GOALS, fullTimeSchema, gameSchema, goalSchema, motmVoteSchema } from '../validation.js';
 
 export const gamesRouter = Router();
 gamesRouter.param('id', checkIdParam);
@@ -97,6 +97,17 @@ async function buildGame(
 ): Promise<{ game: Game; squad: User[] }> {
   if (input.score && gameStartsAt(input.date, input.timeFrom) > new Date()) {
     throw new HttpError(400, 'A score can only be entered once the game has started');
+  }
+  const goals = previous?.goals ?? [];
+  if (goals.length > 0) {
+    // The score of a game scored live comes from its goals; changing it here would be undone by the next goal
+    const fromGoals = { team1: goals.filter((g) => g.team === 'team1').length, team2: goals.filter((g) => g.team === 'team2').length };
+    if (input.score?.team1 !== fromGoals.team1 || input.score?.team2 !== fromGoals.team2) {
+      throw new HttpError(400, "This game's score comes from the goals in Live scoring. Add or undo goals there to change it.");
+    }
+    if (gameStartsAt(input.date, input.timeFrom) > new Date()) {
+      throw new HttpError(400, 'This game has goals recorded, so it can’t move to a later start. Undo the goals first.');
+    }
   }
   const { players } = input;
   const found = await findUsersByIds(players);
@@ -219,7 +230,7 @@ function scoreFromGoals(goals: Goal[], fullTime: boolean): Pick<Game, 'scoreTeam
  * Applies a live change to a game (admins only, from kick-off), saves the game and stats together,
  * and retries a couple of times when two phones tap at the same moment.
  */
-async function changeLive(req: Request, change: (game: Game, userId: string) => Game) {
+async function changeLive(req: Request, change: (game: Game, userId: string) => Game, { atFullTime = false } = {}) {
   const { userId, role } = currentUser(req);
   if (!isAdminRole(role)) throw new HttpError(403, 'Only admins can record goals');
   const id = String(req.params.id);
@@ -230,6 +241,7 @@ async function changeLive(req: Request, change: (game: Game, userId: string) => 
     if (gameStartsAt(previous.date, previous.timeFrom).getTime() > now) {
       throw new HttpError(409, 'Live scoring starts at kick-off');
     }
+    if (previous.fullTimeAt && !atFullTime) throw new HttpError(409, 'Full time has been called. Reopen scoring first.');
     if (previous.team1.length + previous.team2.length !== previous.players.length) {
       throw new HttpError(409, 'Pick the teams before scoring');
     }
@@ -243,6 +255,11 @@ async function changeLive(req: Request, change: (game: Game, userId: string) => 
         continue;
       }
       rethrowConflict(err);
+    }
+    // All goals undone before full time: the game has no score again, so drop its vote if nobody has voted yet
+    if (!hasScore(game) && existing && existing.voterIds.length === 0) {
+      await deleteMotmVote(game.id).catch((err) => console.error('Could not delete the MOTM vote for game', game.id, err));
+      return withMotm(game, undefined, userId);
     }
     const squad = await findUsersByIds(game.players);
     return withMotm(game, await syncMotm(game, squad, existing, previous), userId);
@@ -276,11 +293,11 @@ gamesRouter.delete('/:id/goals/:goalId', async (req, res) => {
 
 /** Full time: the score stands as recorded (0–0 if nobody scored). Undo with `{ "fullTime": false }`. */
 gamesRouter.post('/:id/full-time', async (req, res) => {
-  const fullTime = req.body?.fullTime !== false;
+  const { fullTime } = fullTimeSchema.parse(req.body ?? {});
   res.json(
     await changeLive(req, (game) => {
       const { fullTimeAt: _drop, ...rest } = game;
       return fullTime ? { ...rest, fullTimeAt: game.fullTimeAt ?? nowIso() } : rest;
-    }),
+    }, { atFullTime: true }),
   );
 });
