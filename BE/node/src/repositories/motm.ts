@@ -1,4 +1,4 @@
-import { GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import { DeleteCommand, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { db, scanAll, tables } from '../db.js';
 
 /** How long a Man of the Match vote stays open after the score is saved. */
@@ -41,6 +41,11 @@ export async function findMotmVote(gameId: string): Promise<MotmVote | undefined
     console.error('Could not read the MOTM vote for game', gameId, err);
     return undefined;
   }
+}
+
+/** Removes a deleted game's vote. */
+export async function deleteMotmVote(gameId: string): Promise<void> {
+  await db.send(new DeleteCommand({ TableName: tables.motm, Key: { gameId } }));
 }
 
 /** Starts the vote for a game. Returns undefined if one already exists (e.g. two saves at once). */
