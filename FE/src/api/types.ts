@@ -93,6 +93,14 @@ export interface Score {
   team2: number;
 }
 
+export interface Goal {
+  id: string;
+  team: 'team1' | 'team2';
+  /** Null when nobody picked a scorer */
+  scorerId: string | null;
+  at: string;
+}
+
 export interface Game {
   id: string;
   date: string;
@@ -109,6 +117,10 @@ export interface Game {
   /** White */
   team2: string[];
   score: Score | null;
+  /** Goals recorded on the live screen, oldest first */
+  goals: Goal[];
+  /** Someone pressed Full time on the live screen */
+  fullTime: boolean;
   createdBy: string;
   createdAt: string;
   updatedAt: string;

@@ -19,7 +19,9 @@ export function gameShareText(
   } else {
     lines.push(`👥 *Squad (${game.players.length})*: ${team(game.players)}`, '_Teams to be picked_');
   }
-  if (game.score) lines.push('', `🏁 *Final*: Blue ${game.score.team1} – ${game.score.team2} White`);
+  if (game.score) {
+    lines.push('', `🏁 *${game.fullTime || !game.goals.length ? 'Final' : 'Live'}*: Blue ${game.score.team1} – ${game.score.team2} White`);
+  }
   if (turf?.upiId) lines.push('', `💸 Pay: ${turf.upiId}${turf.price ? ` (${turf.price})` : ''}`);
   return lines.join('\n');
 }

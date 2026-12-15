@@ -18,9 +18,23 @@ export interface Game {
   team2: string[]; // White
   scoreTeam1?: number | null;
   scoreTeam2?: number | null;
+  /** Goals recorded live, oldest first. The score follows them while the game is live. */
+  goals?: Goal[];
+  /** Set when someone presses Full time on the live screen */
+  fullTimeAt?: string;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface Goal {
+  id: string;
+  team: 'team1' | 'team2';
+  /** Who scored; null when nobody picked a name */
+  scorerId: string | null;
+  at: string;
+  /** Who recorded it */
+  by: string;
 }
 
 type Outcome = 'wins' | 'losses' | 'draws';
@@ -138,6 +152,8 @@ export const toGameDto = (g: Game) => ({
   team1: g.team1,
   team2: g.team2,
   score: hasScore(g) ? { team1: g.scoreTeam1, team2: g.scoreTeam2 } : null,
+  goals: (g.goals ?? []).map(({ id, team, scorerId, at }) => ({ id, team, scorerId, at })),
+  fullTime: Boolean(g.fullTimeAt),
   createdBy: g.createdBy,
   createdAt: g.createdAt,
   updatedAt: g.updatedAt,

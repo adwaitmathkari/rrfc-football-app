@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { Router } from 'express';
-import { currentUser, requireAdmin } from '../auth/middleware.js';
+import { type Request, Router } from 'express';
+import { currentUser, isAdminRole, requireAdmin } from '../auth/middleware.js';
 import { checkIdParam, HttpError } from '../errors.js';
-import { type Game, deleteGameWithStats, findGameById, hasScore, listGames, saveGameWithStats, toGameDto } from '../repositories/games.js';
+import { type Game, type Goal, deleteGameWithStats, findGameById, hasScore, listGames, saveGameWithStats, toGameDto } from '../repositories/games.js';
 import { findEntryById } from '../repositories/directory.js';
 import {
   MOTM_LATEST_START_MS,
@@ -18,7 +18,7 @@ import {
 } from '../repositories/motm.js';
 import { type User, findUsersByIds } from '../repositories/users.js';
 import { gameEndsAt, gameStartsAt, nowIso } from '../time.js';
-import { type GameInput, gameSchema, motmVoteSchema } from '../validation.js';
+import { type GameInput, MAX_GOALS, fullTimeSchema, gameSchema, goalSchema, motmVoteSchema } from '../validation.js';
 
 export const gamesRouter = Router();
 gamesRouter.param('id', checkIdParam);
@@ -98,6 +98,17 @@ async function buildGame(
   if (input.score && gameStartsAt(input.date, input.timeFrom) > new Date()) {
     throw new HttpError(400, 'A score can only be entered once the game has started');
   }
+  const goals = previous?.goals ?? [];
+  if (goals.length > 0) {
+    // The score of a game scored live comes from its goals; changing it here would be undone by the next goal
+    const fromGoals = { team1: goals.filter((g) => g.team === 'team1').length, team2: goals.filter((g) => g.team === 'team2').length };
+    if (input.score?.team1 !== fromGoals.team1 || input.score?.team2 !== fromGoals.team2) {
+      throw new HttpError(400, "This game's score comes from the goals in Live scoring. Add or undo goals there to change it.");
+    }
+    if (gameStartsAt(input.date, input.timeFrom) > new Date()) {
+      throw new HttpError(400, 'This game has goals recorded, so it can’t move to a later start. Undo the goals first.');
+    }
+  }
   const { players } = input;
   const found = await findUsersByIds(players);
   if (found.length !== players.length) throw new HttpError(400, 'One or more players do not exist');
@@ -129,6 +140,8 @@ async function buildGame(
     team2: input.team2,
     scoreTeam1: input.score?.team1,
     scoreTeam2: input.score?.team2,
+    ...(previous?.goals && { goals: previous.goals }),
+    ...(previous?.fullTimeAt && { fullTimeAt: previous.fullTimeAt }),
     updatedAt: nowIso(),
   };
   return { game, squad: found };
@@ -197,4 +210,94 @@ gamesRouter.post('/:id/motm', async (req, res) => {
     throw err;
   });
   res.json(withMotm(game, updated, userId));
+});
+
+// --- Live scoring ---
+
+/** Two phones tapping at once: the loser re-reads the game and tries again, up to this many times. */
+const LIVE_RETRIES = 6;
+
+/** Score from the recorded goals. Null (no score yet) when there are none, unless the game is at full time. */
+function scoreFromGoals(goals: Goal[], fullTime: boolean): Pick<Game, 'scoreTeam1' | 'scoreTeam2'> {
+  if (goals.length === 0 && !fullTime) return { scoreTeam1: undefined, scoreTeam2: undefined };
+  return {
+    scoreTeam1: goals.filter((g) => g.team === 'team1').length,
+    scoreTeam2: goals.filter((g) => g.team === 'team2').length,
+  };
+}
+
+/**
+ * Applies a live change to a game (admins only, from kick-off), saves the game and stats together,
+ * and retries a couple of times when two phones tap at the same moment.
+ */
+async function changeLive(req: Request, change: (game: Game, userId: string) => Game, { atFullTime = false } = {}) {
+  const { userId, role } = currentUser(req);
+  if (!isAdminRole(role)) throw new HttpError(403, 'Only admins can record goals');
+  const id = String(req.params.id);
+  for (let attempt = 0; ; attempt++) {
+    const [previous, existing] = await Promise.all([findGameById(id), findMotmVote(id)]);
+    if (!previous) throw new HttpError(404, 'Game not found');
+    const now = Date.now();
+    if (gameStartsAt(previous.date, previous.timeFrom).getTime() > now) {
+      throw new HttpError(409, 'Live scoring starts at kick-off');
+    }
+    if (previous.fullTimeAt && !atFullTime) throw new HttpError(409, 'Full time has been called. Reopen scoring first.');
+    if (previous.team1.length + previous.team2.length !== previous.players.length) {
+      throw new HttpError(409, 'Pick the teams before scoring');
+    }
+    const next = change(previous, userId);
+    const game: Game = { ...next, ...scoreFromGoals(next.goals ?? [], Boolean(next.fullTimeAt)), updatedAt: nowIso() };
+    try {
+      await saveGameWithStats(game, previous);
+    } catch (err) {
+      if ((err as Error).name === 'TransactionCanceledException' && attempt < LIVE_RETRIES) {
+        await new Promise((r) => setTimeout(r, 20 + Math.random() * 80 * (attempt + 1)));
+        continue;
+      }
+      rethrowConflict(err);
+    }
+    // All goals undone before full time: the game has no score again, so drop its vote if nobody has voted yet
+    if (!hasScore(game) && existing && existing.voterIds.length === 0) {
+      await deleteMotmVote(game.id).catch((err) => console.error('Could not delete the MOTM vote for game', game.id, err));
+      return withMotm(game, undefined, userId);
+    }
+    const squad = await findUsersByIds(game.players);
+    return withMotm(game, await syncMotm(game, squad, existing, previous), userId);
+  }
+}
+
+/** Records a goal for Blue (team1) or White (team2), with the scorer if known. */
+gamesRouter.post('/:id/goals', async (req, res) => {
+  const { team, scorerId } = goalSchema.parse(req.body);
+  res.status(201).json(
+    await changeLive(req, (game, userId) => {
+      if (scorerId && !game[team].includes(scorerId)) throw new HttpError(400, "That player isn't on this team");
+      const goals = game.goals ?? [];
+      if (goals.length >= MAX_GOALS) throw new HttpError(400, `A game can have at most ${MAX_GOALS} goals`);
+      return { ...game, goals: [...goals, { id: randomUUID(), team, scorerId, at: nowIso(), by: userId }] };
+    }),
+  );
+});
+
+/** Takes a goal back off (a mistap, or a goal that was ruled out). */
+gamesRouter.delete('/:id/goals/:goalId', async (req, res) => {
+  const goalId = String(req.params.goalId);
+  res.json(
+    await changeLive(req, (game) => {
+      const goals = game.goals ?? [];
+      if (!goals.some((g) => g.id === goalId)) throw new HttpError(404, 'Goal not found');
+      return { ...game, goals: goals.filter((g) => g.id !== goalId) };
+    }),
+  );
+});
+
+/** Full time: the score stands as recorded (0–0 if nobody scored). Undo with `{ "fullTime": false }`. */
+gamesRouter.post('/:id/full-time', async (req, res) => {
+  const { fullTime } = fullTimeSchema.parse(req.body ?? {});
+  res.json(
+    await changeLive(req, (game) => {
+      const { fullTimeAt: _drop, ...rest } = game;
+      return fullTime ? { ...rest, fullTimeAt: game.fullTimeAt ?? nowIso() } : rest;
+    }, { atFullTime: true }),
+  );
 });

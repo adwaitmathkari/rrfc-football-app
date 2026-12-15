@@ -254,7 +254,12 @@ export function GameFormDialog({ game, users, turfs, onTurfAdded, onClose, onSav
                 <Typography variant="subtitle1" gutterBottom>
                   Score (after the game)
                 </Typography>
-                {canScore ? (
+                {game.goals.length > 0 ? (
+                  <Typography variant="body2" color="text.secondary">
+                    Blue {game.score?.team1 ?? 0} – {game.score?.team2 ?? 0} White, from Live scoring. Add or undo goals
+                    there to change it.
+                  </Typography>
+                ) : canScore ? (
                   <Stack direction="row" spacing={2}>
                     <TextField
                       label="Blue"

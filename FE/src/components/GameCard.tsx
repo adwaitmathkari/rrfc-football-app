@@ -1,6 +1,7 @@
 import EditIcon from '@mui/icons-material/Edit';
 import GroupsIcon from '@mui/icons-material/Groups';
 import PlaceIcon from '@mui/icons-material/Place';
+import SportsSoccerIcon from '@mui/icons-material/SportsSoccer';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import {
   Box,
@@ -15,13 +16,16 @@ import {
   useMediaQuery,
 } from '@mui/material';
 import { type ReactNode, useEffect, useRef } from 'react';
+import { Link as RouterLink } from 'react-router';
 import type { DirectoryEntry, Game, PublicUser } from '../api/types';
 import { formatDate, type Team, teamsComplete } from '../utils/format';
+import { isLiveNow } from '../utils/live';
 import { gameShareText, shareToWhatsApp } from '../utils/share';
 import { mapsLink } from '../utils/upi';
 import { MotmLine } from './MotmVoteCard';
 import { PositionDot } from './PositionBadges';
 import { RematchChip } from './RematchChip';
+import { ScorersButton } from './ScorersButton';
 import { TeamChip } from './TeamChip';
 
 interface Props {
@@ -91,7 +95,8 @@ export function GameCard({ game, nameOf, userOf, turf, highlighted = false, onEd
           <Typography variant="h5" sx={{ textAlign: 'center' }}>
             {game.score ? (
               <>
-                Blue <strong>{game.score.team1}</strong> – <strong>{game.score.team2}</strong> White
+                Blue <strong>{game.score.team1}</strong> – <strong>{game.score.team2}</strong> White{' '}
+                <ScorersButton game={game} nameOf={nameOf} />
               </>
             ) : (
               <Typography component="span" color="text.secondary">
@@ -99,6 +104,18 @@ export function GameCard({ game, nameOf, userOf, turf, highlighted = false, onEd
               </Typography>
             )}
           </Typography>
+          {isLiveNow(game) && (
+            <Button
+              component={RouterLink}
+              to={`/games/${game.id}/live`}
+              variant="contained"
+              color="error"
+              startIcon={<SportsSoccerIcon />}
+              sx={{ alignSelf: 'center' }}
+            >
+              {onEdit ? 'Live scoring' : 'Live score'}
+            </Button>
+          )}
           {game.motm && (
             <Box sx={{ textAlign: 'center' }}>
               <MotmLine game={game} nameOf={nameOf} />

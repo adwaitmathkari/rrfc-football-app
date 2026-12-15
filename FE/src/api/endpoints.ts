@@ -51,6 +51,12 @@ export const api = {
   updateGame: (gameId: string, input: GameInput) => request<Game>('PUT', `/api/games/${id(gameId)}`, input),
   settings: () => request<GroupSettings>('GET', '/api/settings'),
   updateSettings: (changes: Partial<GroupSettings>) => request<GroupSettings>('PUT', '/api/settings', changes),
+  game: (gameId: string) => request<Game>('GET', `/api/games/${id(gameId)}`),
+  addGoal: (gameId: string, team: 'team1' | 'team2', scorerId: string | null) =>
+    request<Game>('POST', `/api/games/${id(gameId)}/goals`, { team, scorerId }),
+  undoGoal: (gameId: string, goalId: string) => request<Game>('DELETE', `/api/games/${id(gameId)}/goals/${id(goalId)}`),
+  fullTime: (gameId: string, fullTime: boolean) =>
+    request<Game>('POST', `/api/games/${id(gameId)}/full-time`, { fullTime }),
   deleteGame: (gameId: string) => request<void>('DELETE', `/api/games/${id(gameId)}`),
 
   clubCatalog: () => request<ClubCatalog>('GET', '/api/clubs'),

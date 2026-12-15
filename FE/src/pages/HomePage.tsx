@@ -13,6 +13,7 @@ import { PollCard } from '../components/PollCard';
 import { useAuth } from '../context/AuthContext';
 import { useLoad, useUsers } from '../hooks/useLoad';
 import { gameStartsAt } from '../utils/format';
+import { hasKickedOff, isLiveNow } from '../utils/live';
 
 type Filter = 'rrfc' | 'mine' | 'friends';
 const FILTERS_KEY = 'rrfc.feedFilters';
@@ -22,6 +23,7 @@ const DEFAULT_FILTERS: Filter[] = ['rrfc', 'mine'];
 const FEED_LIMIT = 10;
 const FIRST_PAGE = 5;
 const LIVE_REFRESH_MS = 60_000;
+const RRFC_LIVE_REFRESH_MS = 10 * 60_000;
 
 function loadFilters(): Set<Filter> {
   try {
@@ -74,6 +76,20 @@ export function HomePage() {
     return () => clearInterval(timer);
   }, [hasLive, loadClubFeed, setClubFeed]);
 
+  // While an RRFC game is live, refresh its score every 10 minutes
+  const { setData: setUpcoming } = upcomingGames;
+  const { setData: setPast } = pastGames;
+  const rrfcLive = [...(upcomingGames.data ?? []), ...(pastGames.data ?? [])].some((g) => isLiveNow(g) && hasKickedOff(g));
+  useEffect(() => {
+    if (!rrfcLive) return;
+    const timer = setInterval(() => {
+      if (document.hidden) return;
+      loadUpcoming().then(setUpcoming, () => undefined);
+      loadPast().then(setPast, () => undefined);
+    }, RRFC_LIVE_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [rrfcLive, setUpcoming, setPast]);
+
   const toggle = (f: Filter) => {
     const next = new Set(filters);
     if (next.has(f)) next.delete(f);
@@ -124,8 +140,13 @@ export function HomePage() {
     pastGames.setData((list) => list?.map((g) => (g.id === updated.id ? updated : g)));
   };
 
-  const latestGame = pastGames.data?.[0];
-  const comingUp = [...(rrfc ? (upcomingGames.data ?? []) : []).map(gameItem), ...clubs.upcoming.map(matchItem)].sort(
+  // RRFC games being played right now (or just finished, before anyone pressed Full time)
+  const liveGames = rrfc
+    ? [...(upcomingGames.data ?? []), ...(pastGames.data ?? [])].filter((g) => isLiveNow(g) && hasKickedOff(g))
+    : [];
+  const liveIds = new Set(liveGames.map((g) => g.id));
+  const latestGame = pastGames.data?.find((g) => !liveIds.has(g.id));
+  const comingUp = [...(rrfc ? (upcomingGames.data ?? []).filter((g) => !liveIds.has(g.id)) : []).map(gameItem), ...clubs.upcoming.map(matchItem)].sort(
     (a, b) => a.at.localeCompare(b.at),
   );
   const results = [...(rrfc && latestGame ? [gameItem(latestGame)] : []), ...clubs.recent.map(matchItem)].sort(
@@ -198,8 +219,11 @@ export function HomePage() {
         </Section>
       )}
 
-      {clubs.live.length > 0 && (
+      {(liveGames.length > 0 || clubs.live.length > 0) && (
         <Section title="Live now">
+          {liveGames.map((g) => (
+            <FeedGameCard key={`live${g.id}`} game={g} userId={user.id} nameOf={nameOf} turf={turfOf(g.turfId)} />
+          ))}
           {clubs.live.map((m) => (
             <MatchRow key={m.id} match={m} highlight={clubs.highlight} followedBy={clubs.followedBy(m)} />
           ))}

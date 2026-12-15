@@ -3,6 +3,7 @@ import { Navigate, Outlet, Route, Routes } from 'react-router';
 import { AppShell } from './components/AppShell';
 import { useAuth } from './context/AuthContext';
 import { DirectoryPage } from './pages/DirectoryPage';
+import { LiveMatchPage } from './pages/LiveMatchPage';
 import { GamesPage } from './pages/GamesPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
@@ -47,6 +48,7 @@ export function App() {
           <Route path="/polls" element={<PollsPage />} />
           <Route path="/games" element={<GamesPage />} />
           <Route path="/games/:gameId" element={<GamesPage />} />
+          <Route path="/games/:gameId/live" element={<LiveMatchPage />} />
           <Route path="/stats" element={<StatsPage />} />
           <Route path="/directory" element={<DirectoryPage />} />
         </Route>
