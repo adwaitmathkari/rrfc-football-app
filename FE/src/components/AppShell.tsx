@@ -5,24 +5,20 @@ import HomeIcon from '@mui/icons-material/Home';
 import LogoutIcon from '@mui/icons-material/Logout';
 import PersonIcon from '@mui/icons-material/Person';
 import {
+  alpha,
   AppBar,
-  BottomNavigation,
-  BottomNavigationAction,
   Box,
   Button,
+  ButtonBase,
   Container,
   IconButton,
-  Paper,
-  Tab,
-  Tabs,
-  type Theme,
   Toolbar,
   Tooltip,
   Typography,
-  useMediaQuery,
 } from '@mui/material';
 import { Link as RouterLink, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../context/AuthContext';
+import { glass } from '../theme';
 import { ChangePasswordDialog } from './ChangePasswordDialog';
 
 /** Pages without their own tab; they live under Me */
@@ -38,7 +34,6 @@ const TABS = [
 export function AppShell() {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
-  const phone = useMediaQuery((theme: Theme) => theme.breakpoints.down('sm'));
 
   const currentTab =
     TABS.find((t) => [t.path, ...(t.also ?? [])].some((p) => pathname.startsWith(p)))?.path ?? false;
@@ -52,7 +47,7 @@ export function AppShell() {
             component="img"
             src="/logo.jpg"
             alt=""
-            sx={{ height: 44, bgcolor: '#fff', borderRadius: 1, p: 0.25 }}
+            sx={{ height: 40, bgcolor: '#fff', borderRadius: 2, p: 0.25, boxShadow: 1 }}
           />
           <Typography variant="h6" sx={{ flexGrow: 1, fontWeight: 700, letterSpacing: 1 }}>
             RRFC
@@ -68,26 +63,10 @@ export function AppShell() {
             </>
           )}
         </Toolbar>
-        {user && !phone && (
-          <Tabs value={currentTab} variant="fullWidth" textColor="inherit" indicatorColor="primary">
-            {TABS.map((t) => (
-              <Tab
-                key={t.path}
-                label={t.label}
-                icon={t.icon}
-                iconPosition="start"
-                value={t.path}
-                component={RouterLink}
-                to={t.path}
-                sx={{ minHeight: 48 }}
-              />
-            ))}
-          </Tabs>
-        )}
       </AppBar>
 
-      {/* Bottom padding keeps the last item clear of the phone's bottom bar */}
-      <Container maxWidth="lg" sx={{ py: 3, pb: user && phone ? 11 : 3 }}>
+      {/* Bottom padding keeps the last item clear of the floating nav bar */}
+      <Container maxWidth="lg" sx={{ py: 3, pb: user ? 14 : 3 }}>
         {user && underMe && (
           <Button component={RouterLink} to="/me" startIcon={<ArrowBackIcon />} size="small" sx={{ mb: 1, ml: -1 }}>
             Me
@@ -96,28 +75,66 @@ export function AppShell() {
         <Outlet />
       </Container>
 
-      {user && phone && (
-        <Paper
-          elevation={8}
-          sx={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 'appBar', pb: 'env(safe-area-inset-bottom)' }}
-        >
-          <BottomNavigation showLabels value={currentTab}>
-            {TABS.map((t) => (
-              <BottomNavigationAction
-                key={t.path}
-                label={t.label}
-                icon={t.icon}
-                value={t.path}
-                component={RouterLink}
-                to={t.path}
-              />
-            ))}
-          </BottomNavigation>
-        </Paper>
-      )}
+      {user && <FloatingNav current={currentTab} />}
 
       {/* Closes itself once the password is changed (mustChangePassword becomes false) */}
       {user?.mustChangePassword && <ChangePasswordDialog open forced onClose={() => undefined} />}
     </>
+  );
+}
+
+/** iOS-style tab bar: a frosted pill floating above the bottom edge, on every screen size. */
+function FloatingNav({ current }: { current: string | false }) {
+  return (
+    <Box
+      component="nav"
+      aria-label="Main"
+      sx={{
+        position: 'fixed',
+        left: '50%',
+        transform: 'translateX(-50%)',
+        bottom: 'calc(12px + env(safe-area-inset-bottom))',
+        zIndex: 'appBar',
+        width: 'min(440px, calc(100% - 24px))',
+        display: 'flex',
+        gap: 0.5,
+        p: 0.75,
+        borderRadius: 999,
+        ...glass('bar'),
+        border: `1px solid ${alpha('#fff', 0.7)}`,
+        outline: (t) => `1px solid ${alpha(t.palette.primary.main, 0.06)}`,
+        boxShadow: (t) => `0 12px 32px ${alpha(t.palette.primary.main, 0.18)}, 0 2px 6px ${alpha(t.palette.primary.main, 0.08)}`,
+      }}
+    >
+      {TABS.map((t) => {
+        const selected = current === t.path;
+        return (
+          <ButtonBase
+            key={t.path}
+            component={RouterLink}
+            to={t.path}
+            aria-current={selected ? 'page' : undefined}
+            sx={{
+              flex: 1,
+              flexDirection: 'column',
+              gap: 0.25,
+              py: 0.75,
+              borderRadius: 999,
+              color: selected ? 'primary.main' : 'text.secondary',
+              bgcolor: (th) => (selected ? alpha(th.palette.primary.main, 0.1) : 'transparent'),
+              transition: 'background-color 180ms ease-out, color 180ms ease-out',
+              '&:hover': { color: 'primary.main' },
+              '&.Mui-focusVisible': { outline: (th) => `2px solid ${th.palette.primary.main}` },
+              '& svg': { fontSize: 24 },
+            }}
+          >
+            {t.icon}
+            <Typography component="span" sx={{ fontSize: 11, fontWeight: selected ? 700 : 600, lineHeight: 1 }}>
+              {t.label}
+            </Typography>
+          </ButtonBase>
+        );
+      })}
+    </Box>
   );
 }
