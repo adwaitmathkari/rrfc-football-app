@@ -29,7 +29,7 @@ import { POSITION_META, PositionDot } from '../components/PositionBadges';
 import { PositionsEditor } from '../components/PositionsEditor';
 import { TeamChip } from '../components/TeamChip';
 import { useAuth } from '../context/AuthContext';
-import { useLoad, usePlayerForm } from '../hooks/useLoad';
+import { useLoad, usePastGameStats } from '../hooks/useLoad';
 import { errorMessage, formatDate, outcomeFor, teamOf } from '../utils/format';
 import { isAdmin } from '../utils/roles';
 import { AdminUsersCard } from './AdminUsersCard';
@@ -73,7 +73,9 @@ function ProfileCard({ user }: { user: User }) {
 
   const played = user.wins + user.losses + user.draws;
 
-  const form = usePlayerForm().get(user.id);
+  const { form: allForm, motm } = usePastGameStats();
+  const form = allForm.get(user.id);
+  const motmAwards = motm.get(user.id) ?? 0;
 
   return (
     <Card>
@@ -128,6 +130,11 @@ function ProfileCard({ user }: { user: User }) {
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
             <Typography color="text.secondary">Form</Typography>
             <FormGuide outcomes={form} />
+            {motmAwards > 0 && (
+              <Typography sx={{ pl: 1 }}>
+                🏅 Man of the Match × <strong>{motmAwards}</strong>
+              </Typography>
+            )}
           </Stack>
 
           <MyPositions user={user} />
