@@ -81,7 +81,7 @@ export function HomePage() {
 
   const myClubIds = useMemo(() => new Set(user?.clubs.map((c) => c.id)), [user]);
 
-  // Which club matches to show, and who follows the clubs in each (for friends' clubs)
+  // Which club matches to show, and who follows the clubs in each (for other clubs)
   const clubs = useMemo(() => {
     const feed = clubFeed.data;
     const followers = new Map(feed?.clubs.map((c) => [c.id, c.followers.filter((id) => id !== user?.id)]));
@@ -145,7 +145,7 @@ export function HomePage() {
         <FilterChip label="RRFC" icon={<SportsSoccerIcon />} on={rrfc} onClick={() => toggle('rrfc')} />
         <FilterChip label="My clubs" icon={<StarIcon />} on={filters.has('mine')} onClick={() => toggle('mine')} />
         <FilterChip
-          label="Friends' clubs"
+          label="Other clubs"
           icon={<GroupsIcon />}
           on={filters.has('friends')}
           onClick={() => toggle('friends')}
