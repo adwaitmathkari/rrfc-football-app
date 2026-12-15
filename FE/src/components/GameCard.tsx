@@ -19,6 +19,7 @@ import type { DirectoryEntry, Game, PublicUser } from '../api/types';
 import { formatDate, type Team, teamsComplete } from '../utils/format';
 import { gameShareText, shareToWhatsApp } from '../utils/share';
 import { mapsLink } from '../utils/upi';
+import { MotmLine } from './MotmVoteCard';
 import { PositionDot } from './PositionBadges';
 import { TeamChip } from './TeamChip';
 
@@ -94,6 +95,11 @@ export function GameCard({ game, nameOf, userOf, turf, highlighted = false, onEd
               </Typography>
             )}
           </Typography>
+          {game.motm && (
+            <Box sx={{ textAlign: 'center' }}>
+              <MotmLine game={game} nameOf={nameOf} />
+            </Box>
+          )}
 
           {(game.team1.length > 0 || game.team2.length > 0) && (
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
