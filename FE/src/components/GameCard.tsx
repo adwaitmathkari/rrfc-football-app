@@ -16,6 +16,7 @@ import {
 } from '@mui/material';
 import { type ReactNode, useEffect, useRef } from 'react';
 import type { DirectoryEntry, Game, PublicUser } from '../api/types';
+import { GAME_TILE } from '../theme';
 import { formatDate, type Team, teamsComplete } from '../utils/format';
 import { gameShareText, shareToWhatsApp } from '../utils/share';
 import { mapsLink } from '../utils/upi';
@@ -48,7 +49,7 @@ export function GameCard({ game, nameOf, userOf, turf, highlighted = false, onEd
     <Card
       ref={ref}
       variant="outlined"
-      sx={highlighted ? { borderColor: 'secondary.main', borderWidth: 2 } : undefined}
+      sx={highlighted ? { ...GAME_TILE, borderColor: 'secondary.main', borderWidth: 2 } : GAME_TILE}
     >
       <CardContent>
         <Stack spacing={2}>

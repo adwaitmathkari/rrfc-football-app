@@ -1,18 +1,16 @@
-import BoltIcon from '@mui/icons-material/Bolt';
-import HubIcon from '@mui/icons-material/Hub';
 import PanToolIcon from '@mui/icons-material/PanTool';
-import ShieldIcon from '@mui/icons-material/Shield';
 import { Box, Stack, Tooltip } from '@mui/material';
 import type { SvgIconComponent } from '@mui/icons-material';
 import type { Position } from '../api/types';
 
 export const POSITION_ORDER: Position[] = ['GK', 'DEF', 'MID', 'ATT'];
 
-export const POSITION_META: Record<Position, { label: string; color: string; iconColor: string; Icon: SvgIconComponent }> = {
+/** The keeper gets a hand (glove) icon; the other positions are a bold letter (D, M, A). */
+export const POSITION_META: Record<Position, { label: string; color: string; iconColor: string; Icon?: SvgIconComponent; letter?: string }> = {
   GK: { label: 'Goalkeeper', color: '#F9C80E', iconColor: '#4E3B00', Icon: PanToolIcon },
-  DEF: { label: 'Defence', color: '#2E7D32', iconColor: '#fff', Icon: ShieldIcon },
-  MID: { label: 'Midfield', color: '#1565C0', iconColor: '#fff', Icon: HubIcon },
-  ATT: { label: 'Attack', color: '#D32F2F', iconColor: '#fff', Icon: BoltIcon },
+  DEF: { label: 'Defence', color: '#2E7D32', iconColor: '#fff', letter: 'D' },
+  MID: { label: 'Midfield', color: '#1565C0', iconColor: '#fff', letter: 'M' },
+  ATT: { label: 'Attack', color: '#D32F2F', iconColor: '#fff', letter: 'A' },
 };
 
 interface DotProps {
@@ -24,7 +22,7 @@ interface DotProps {
 }
 
 export function PositionDot({ position, main = true, title }: DotProps) {
-  const { label, color, iconColor, Icon } = POSITION_META[position];
+  const { label, color, iconColor, Icon, letter } = POSITION_META[position];
   const size = main ? 22 : 17;
   return (
     <Tooltip title={title ?? label}>
@@ -44,7 +42,13 @@ export function PositionDot({ position, main = true, title }: DotProps) {
           opacity: main ? 1 : 0.7,
         }}
       >
-        <Icon sx={{ fontSize: size * 0.62, color: iconColor }} />
+        {Icon ? (
+          <Icon sx={{ fontSize: size * 0.66, color: iconColor }} />
+        ) : (
+          <Box component="span" aria-hidden sx={{ fontSize: size * 0.58, fontWeight: 800, lineHeight: 1, color: iconColor }}>
+            {letter}
+          </Box>
+        )}
       </Box>
     </Tooltip>
   );
