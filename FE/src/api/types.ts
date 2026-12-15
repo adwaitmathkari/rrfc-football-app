@@ -1,5 +1,6 @@
 export type Role = 'user' | 'admin' | 'superadmin';
 export type UserStatus = 'active' | 'inactive' | 'deleted';
+export type Position = 'GK' | 'DEF' | 'MID' | 'ATT';
 
 export interface User {
   id: string;
@@ -12,6 +13,8 @@ export interface User {
   status: UserStatus;
   /** Guest players are added by admins and can't log in */
   guest: boolean;
+  /** Positions the player plays, most preferred first */
+  positions: Position[];
   wins: number;
   losses: number;
   draws: number;
@@ -25,6 +28,7 @@ export interface PublicUser {
   name: string;
   status: UserStatus;
   guest: boolean;
+  positions: Position[];
   wins: number;
   losses: number;
   draws: number;
@@ -103,6 +107,8 @@ export interface GameInput {
   timeFrom: string;
   timeTo: string;
   location: string;
+  /** The squad; teams are picked from it, possibly later */
+  players: string[];
   team1: string[];
   team2: string[];
   score: Score | null;

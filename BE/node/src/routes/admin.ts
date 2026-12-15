@@ -11,10 +11,11 @@ import {
   softDeleteUser,
   toSelfDto,
   updatePassword,
+  updateProfile,
   updateRole,
 } from '../repositories/users.js';
 import { nowIso } from '../time.js';
-import { createGuestSchema, updateRoleSchema } from '../validation.js';
+import { createGuestSchema, updatePositionsSchema, updateRoleSchema } from '../validation.js';
 import { BCRYPT_ROUNDS } from './auth.js';
 
 export const adminRouter = Router();
@@ -65,6 +66,13 @@ adminRouter.put('/users/:id/role', requireSuperAdmin, async (req, res) => {
   if (user.guest) throw new HttpError(400, 'Guest players cannot be admins');
   if (user.role === 'superadmin') throw new HttpError(400, "A super admin's role cannot be changed");
   res.json(toSelfDto(await updateRole(user.id, role)));
+});
+
+// Any admin can set positions, mainly for guest players who can't log in to do it themselves
+adminRouter.put('/users/:id/positions', async (req, res) => {
+  const { positions } = updatePositionsSchema.parse(req.body);
+  const user = await findExistingUser(String(req.params.id));
+  res.json(toSelfDto(await updateProfile(user.id, { positions })));
 });
 
 adminRouter.delete('/users/:id', requireSuperAdmin, async (req, res) => {

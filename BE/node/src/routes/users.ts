@@ -9,7 +9,7 @@ import {
   toPublicDto,
   toSelfDto,
   updatePassword,
-  updateUserName,
+  updateProfile,
 } from '../repositories/users.js';
 import { changePasswordSchema, updateProfileSchema } from '../validation.js';
 import { BCRYPT_ROUNDS } from './auth.js';
@@ -28,8 +28,8 @@ usersRouter.get('/me', async (req, res) => {
 });
 
 usersRouter.patch('/me', async (req, res) => {
-  const { name } = updateProfileSchema.parse(req.body);
-  const user = await updateUserName(currentUser(req).userId, name);
+  const changes = updateProfileSchema.parse(req.body);
+  const user = await updateProfile(currentUser(req).userId, changes);
   res.json(toSelfDto(user));
 });
 

@@ -30,7 +30,7 @@ gamesRouter.get('/:id', async (req, res) => {
 });
 
 async function buildGame(input: GameInput, base: Pick<Game, 'id' | 'createdBy' | 'createdAt'>): Promise<Game> {
-  const players = [...input.team1, ...input.team2];
+  const { players } = input;
   const found = await findUsersByIds(players);
   if (found.length !== players.length) throw new HttpError(400, 'One or more players do not exist');
   return {

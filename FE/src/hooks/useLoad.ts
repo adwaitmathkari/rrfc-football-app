@@ -28,11 +28,12 @@ export function useLoad<T>(load: () => Promise<T>) {
   return { data, setData, error, loading, reload };
 }
 
-/** All users, plus a quick id -> name lookup for polls and games. */
+/** All users, plus quick id lookups for polls and games. */
 export function useUsers() {
-  const { data, error, loading } = useLoad(api.users);
+  const { data, error, loading, reload } = useLoad(api.users);
   const users = useMemo(() => data ?? [], [data]);
   const byId = useMemo(() => new Map<string, PublicUser>(users.map((u) => [u.id, u])), [users]);
   const nameOf = useCallback((id: string) => byId.get(id)?.name ?? 'Unknown player', [byId]);
-  return { users, nameOf, error, loading };
+  const userOf = useCallback((id: string) => byId.get(id), [byId]);
+  return { users, nameOf, userOf, error, loading, reload };
 }

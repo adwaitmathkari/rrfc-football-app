@@ -12,6 +12,7 @@ import { nowIso } from '../time.js';
 export type Role = 'user' | 'admin' | 'superadmin';
 // 'deleted' users keep their name and stats so past games still show them
 export type UserStatus = 'active' | 'inactive' | 'deleted';
+export type Position = 'GK' | 'DEF' | 'MID' | 'ATT';
 
 export interface User {
   id: string;
@@ -23,6 +24,8 @@ export interface User {
   role: Role;
   status: UserStatus;
   guest?: boolean;
+  /** Most preferred first; absent for users who haven't set any */
+  positions?: Position[];
   wins: number;
   losses: number;
   draws: number;
@@ -85,15 +88,27 @@ export async function createUser(user: User): Promise<void> {
   );
 }
 
-export async function updateUserName(id: string, name: string): Promise<User> {
+export async function updateProfile(id: string, changes: { name?: string; positions?: Position[] }): Promise<User> {
+  const sets = ['updatedAt = :now'];
+  const names: Record<string, string> = {};
+  const values: Record<string, unknown> = { ':now': nowIso() };
+  if (changes.name !== undefined) {
+    sets.push('#name = :name');
+    names['#name'] = 'name';
+    values[':name'] = changes.name;
+  }
+  if (changes.positions !== undefined) {
+    sets.push('positions = :positions');
+    values[':positions'] = changes.positions;
+  }
   const res = await db.send(
     new UpdateCommand({
       TableName: tables.users,
       Key: { id },
-      UpdateExpression: 'SET #name = :name, updatedAt = :now',
+      UpdateExpression: `SET ${sets.join(', ')}`,
       ConditionExpression: 'attribute_exists(id)',
-      ExpressionAttributeNames: { '#name': 'name' },
-      ExpressionAttributeValues: { ':name': name, ':now': nowIso() },
+      ...(Object.keys(names).length > 0 && { ExpressionAttributeNames: names }),
+      ExpressionAttributeValues: values,
       ReturnValues: 'ALL_NEW',
     }),
   );
@@ -149,6 +164,7 @@ export const toSelfDto = (u: User) => ({
   role: u.role,
   status: u.status,
   guest: u.guest ?? false,
+  positions: u.positions ?? [],
   wins: u.wins,
   losses: u.losses,
   draws: u.draws,
@@ -162,6 +178,7 @@ export const toPublicDto = (u: User) => ({
   name: u.name,
   status: u.status,
   guest: u.guest ?? false,
+  positions: u.positions ?? [],
   wins: u.wins,
   losses: u.losses,
   draws: u.draws,

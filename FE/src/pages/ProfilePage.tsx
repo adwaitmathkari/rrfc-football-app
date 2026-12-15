@@ -22,8 +22,10 @@ import {
 import { useState } from 'react';
 import { Link as RouterLink } from 'react-router';
 import { api } from '../api/endpoints';
-import type { User } from '../api/types';
+import type { Position, User } from '../api/types';
 import { ChangePasswordDialog } from '../components/ChangePasswordDialog';
+import { POSITION_META, PositionDot } from '../components/PositionBadges';
+import { PositionsEditor } from '../components/PositionsEditor';
 import { TeamChip } from '../components/TeamChip';
 import { useAuth } from '../context/AuthContext';
 import { useLoad } from '../hooks/useLoad';
@@ -55,7 +57,7 @@ function ProfileCard({ user }: { user: User }) {
     setSaving(true);
     setError(null);
     try {
-      setUser(await api.updateMe(name.trim()));
+      setUser(await api.updateMe({ name: name.trim() }));
       setEditing(false);
     } catch (err) {
       setError(errorMessage(err));
@@ -117,6 +119,8 @@ function ProfileCard({ user }: { user: User }) {
             <strong>{user.draws}</strong> D
           </Typography>
 
+          <MyPositions user={user} />
+
           <Box>
             <Button variant="outlined" onClick={() => setPasswordOpen(true)}>
               Change password
@@ -126,6 +130,67 @@ function ProfileCard({ user }: { user: User }) {
       </CardContent>
       <ChangePasswordDialog open={passwordOpen} onClose={() => setPasswordOpen(false)} />
     </Card>
+  );
+}
+
+function MyPositions({ user }: { user: User }) {
+  const { setUser } = useAuth();
+  const [draft, setDraft] = useState<Position[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
+    if (!draft) return;
+    setSaving(true);
+    setError(null);
+    try {
+      setUser(await api.updateMe({ positions: draft }));
+      setDraft(null);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Box>
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1 }}>
+        <Typography variant="subtitle1">Preferred positions</Typography>
+        {!draft && (
+          <IconButton size="small" aria-label="Edit positions" onClick={() => setDraft(user.positions)}>
+            <EditIcon fontSize="small" />
+          </IconButton>
+        )}
+      </Stack>
+      {error && <Alert severity="error" sx={{ mb: 1 }}>{error}</Alert>}
+      {draft ? (
+        <Stack spacing={1.5} sx={{ maxWidth: 420 }}>
+          <PositionsEditor value={draft} onChange={setDraft} />
+          <Stack direction="row" spacing={1}>
+            <Button variant="contained" onClick={save} disabled={saving}>
+              Save
+            </Button>
+            <Button onClick={() => setDraft(null)}>Cancel</Button>
+          </Stack>
+        </Stack>
+      ) : user.positions.length > 0 ? (
+        <Stack direction="row" spacing={1.5} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
+          {user.positions.map((p, i) => (
+            <Stack key={p} direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+              <PositionDot position={p} main={i === 0} />
+              <Typography variant="body2" sx={{ fontWeight: i === 0 ? 700 : 400 }}>
+                {i + 1}. {POSITION_META[p].label}
+              </Typography>
+            </Stack>
+          ))}
+        </Stack>
+      ) : (
+        <Typography variant="body2" color="text.secondary">
+          Not set yet. Admins use this to balance teams.
+        </Typography>
+      )}
+    </Box>
   );
 }
 
@@ -170,7 +235,8 @@ function MatchHistory({ userId }: { userId: string }) {
                       <TableCell>{formatDate(g.date)}</TableCell>
                       <TableCell>{g.location}</TableCell>
                       <TableCell>
-                        <TeamChip team={team} label={team === 'blue' ? 'Blue' : 'White'} />
+                        {/* Squad games can be on the list before teams are picked */}
+                        <TeamChip team={team} label={team === 'blue' ? 'Blue' : team === 'white' ? 'White' : 'Squad'} />
                       </TableCell>
                       <TableCell>{g.score ? `${g.score.team1} – ${g.score.team2}` : '—'}</TableCell>
                       <TableCell>
