@@ -19,7 +19,9 @@ import type { DirectoryEntry, Game, PublicUser } from '../api/types';
 import { formatDate, type Team, teamsComplete } from '../utils/format';
 import { gameShareText, shareToWhatsApp } from '../utils/share';
 import { mapsLink } from '../utils/upi';
+import { MotmLine } from './MotmVoteCard';
 import { PositionDot } from './PositionBadges';
+import { RematchChip } from './RematchChip';
 import { TeamChip } from './TeamChip';
 
 interface Props {
@@ -51,7 +53,7 @@ export function GameCard({ game, nameOf, userOf, turf, highlighted = false, onEd
       <CardContent>
         <Stack spacing={2}>
           <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
-            <Box>
+            <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
               <Typography variant="h6">
                 {formatDate(game.date)} · {game.timeFrom}–{game.timeTo}
               </Typography>
@@ -65,9 +67,12 @@ export function GameCard({ game, nameOf, userOf, turf, highlighted = false, onEd
                   <Typography variant="body2">{game.location}</Typography>
                 )}
               </Stack>
-              <Typography variant="caption" color="text.secondary">
-                Match #{game.id.slice(0, 8)}
-              </Typography>
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                <Typography variant="caption" color="text.secondary">
+                  Match #{game.id.slice(0, 8)}
+                </Typography>
+                {game.rematchOf && <RematchChip rematchOf={game.rematchOf} />}
+              </Stack>
             </Box>
             <Stack direction="row" spacing={0.5} sx={{ flexShrink: 0 }}>
               <CardAction
@@ -94,6 +99,11 @@ export function GameCard({ game, nameOf, userOf, turf, highlighted = false, onEd
               </Typography>
             )}
           </Typography>
+          {game.motm && (
+            <Box sx={{ textAlign: 'center' }}>
+              <MotmLine game={game} nameOf={nameOf} />
+            </Box>
+          )}
 
           {(game.team1.length > 0 || game.team2.length > 0) && (
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>

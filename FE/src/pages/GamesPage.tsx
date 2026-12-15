@@ -1,18 +1,20 @@
 import AddIcon from '@mui/icons-material/Add';
 import { Alert, Box, Button, CircularProgress, Stack, Typography } from '@mui/material';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useParams } from 'react-router';
 import { api } from '../api/endpoints';
 import type { Game } from '../api/types';
 import { GameCard } from '../components/GameCard';
 import { GameFormDialog } from '../components/GameFormDialog';
 import { TeamPickerDialog } from '../components/TeamPickerDialog';
+import { recentForm } from '../utils/form';
 import { useAuth } from '../context/AuthContext';
 import { useLoad, useUsers } from '../hooks/useLoad';
 import { isAdmin } from '../utils/roles';
 
 const loadUpcoming = () => api.games('upcoming');
 const loadPast = () => api.games('past');
+const loadSettings = () => api.settings();
 
 export function GamesPage() {
   const { gameId } = useParams();
@@ -20,7 +22,9 @@ export function GamesPage() {
   const { users, nameOf, userOf } = useUsers();
   const upcoming = useLoad(loadUpcoming);
   const past = useLoad(loadPast);
+  const settings = useLoad(loadSettings);
   const directory = useLoad(api.directory);
+  const form = useMemo(() => recentForm(past.data ?? []), [past.data]);
   const turfs = directory.data?.turfs ?? [];
   const turfOf = (id?: string | null) => (id ? turfs.find((t) => t.id === id) : undefined);
   // null = closed, undefined game = creating
@@ -87,10 +91,11 @@ export function GamesPage() {
           onTurfAdded={() => void directory.reload()}
           onClose={() => setEditing(null)}
           onSaved={onSaved}
+          onDeleted={onSaved}
         />
       )}
       {pickingTeams && (
-        <TeamPickerDialog game={pickingTeams} userOf={userOf} onClose={() => setPickingTeams(null)} onSaved={onSaved} />
+        <TeamPickerDialog game={pickingTeams} userOf={userOf} form={form} past={past.data ?? []} rematchCap={settings.data?.rematchCap} onSettingsChanged={() => void settings.reload()} onClose={() => setPickingTeams(null)} onSaved={onSaved} />
       )}
     </Stack>
   );

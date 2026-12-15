@@ -64,7 +64,13 @@ export const createPollSchema = z.object({
   displayAfterClosed: z.boolean(),
 });
 
+export const MAX_REMATCH_CAP = 4;
+export const settingsSchema = z
+  .object({ rematchCap: z.number().int().min(0).max(MAX_REMATCH_CAP).optional() })
+  .refine((s) => s.rematchCap !== undefined, 'nothing to change');
+
 export const voteSchema = z.object({ optionId: z.string().min(1).max(64) });
+export const motmVoteSchema = z.object({ playerId: z.string().min(1).max(64) });
 
 // --- Directory (turfs, medical) ---
 
@@ -131,7 +137,11 @@ const unique = (ids: string[]) => new Set(ids).size === ids.length;
  */
 export const gameSchema = z
   .object({
-    date: z.string().regex(DATE, 'must be YYYY-MM-DD').refine(isRealDate, 'is not a valid date'),
+    date: z
+      .string()
+      .regex(DATE, 'must be YYYY-MM-DD')
+      .refine(isRealDate, 'is not a valid date')
+      .refine((d) => d >= '2000-01-01' && d <= new Date(Date.now() + 366 * 864e5).toISOString().slice(0, 10), 'must be between 2000 and a year from now'),
     timeFrom: z.string().regex(TIME, 'must be HH:mm'),
     timeTo: z.string().regex(TIME, 'must be HH:mm'),
     location: z.string().trim().min(1).max(100),
@@ -141,6 +151,10 @@ export const gameSchema = z
     team1: z.array(userId).max(20).default([]),
     team2: z.array(userId).max(20).default([]),
     score: z.object({ team1: goals, team2: goals }).nullable().optional(),
+    /** Id of the earlier game these teams repeat (Rematch); null clears it, omitted keeps it */
+    rematchOf: z.string().min(1).max(64).nullable().optional(),
+    /** Editing: the version the admin started from, so a save can't silently undo someone else's */
+    updatedAt: z.string().max(40).optional(),
   })
   .transform((g) => ({ ...g, players: g.players ?? [...g.team1, ...g.team2] }))
   .refine((g) => g.timeTo > g.timeFrom, { message: 'must be after timeFrom', path: ['timeTo'] })

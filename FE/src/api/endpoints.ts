@@ -8,6 +8,7 @@ import type {
   DirectoryInput,
   UnlinkedLocation,
   Game,
+  GroupSettings,
   GameInput,
   Poll,
   Position,
@@ -43,10 +44,14 @@ export const api = {
   polls: (status: 'active' | 'closed') => request<Poll[]>('GET', `/api/polls?status=${status}`),
   createPoll: (input: CreatePollInput) => request<Poll>('POST', '/api/polls', input),
   vote: (pollId: string, optionId: string) => request<Poll>('POST', `/api/polls/${id(pollId)}/vote`, { optionId }),
+  voteMotm: (gameId: string, playerId: string) => request<Game>('POST', `/api/games/${id(gameId)}/motm`, { playerId }),
 
   games: (status: 'upcoming' | 'past') => request<Game[]>('GET', `/api/games?status=${status}`),
   createGame: (input: GameInput) => request<Game>('POST', '/api/games', input),
   updateGame: (gameId: string, input: GameInput) => request<Game>('PUT', `/api/games/${id(gameId)}`, input),
+  settings: () => request<GroupSettings>('GET', '/api/settings'),
+  updateSettings: (changes: Partial<GroupSettings>) => request<GroupSettings>('PUT', '/api/settings', changes),
+  deleteGame: (gameId: string) => request<void>('DELETE', `/api/games/${id(gameId)}`),
 
   clubCatalog: () => request<ClubCatalog>('GET', '/api/clubs'),
   setMyClubs: (clubIds: string[]) => request<User>('PUT', '/api/clubs/mine', { clubIds }),

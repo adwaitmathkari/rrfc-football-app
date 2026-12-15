@@ -24,15 +24,16 @@ import { Link as RouterLink } from 'react-router';
 import { api } from '../api/endpoints';
 import type { Position, User } from '../api/types';
 import { ChangePasswordDialog } from '../components/ChangePasswordDialog';
+import { FormGuide } from '../components/FormGuide';
 import { POSITION_META, PositionDot } from '../components/PositionBadges';
 import { PositionsEditor } from '../components/PositionsEditor';
 import { TeamChip } from '../components/TeamChip';
 import { useAuth } from '../context/AuthContext';
-import { useLoad } from '../hooks/useLoad';
+import { useLoad, usePastGameStats } from '../hooks/useLoad';
 import { errorMessage, formatDate, outcomeFor, teamOf } from '../utils/format';
 import { isAdmin } from '../utils/roles';
 import { AdminUsersCard } from './AdminUsersCard';
-import { MeLinksCard, MyClubsCard } from './MeSections';
+import { AppearanceCard, MeLinksCard, MyClubsCard } from './MeSections';
 
 export function ProfilePage() {
   const { user } = useAuth();
@@ -42,6 +43,7 @@ export function ProfilePage() {
       <ProfileCard user={user} />
       <MyClubsCard user={user} />
       <MeLinksCard />
+      <AppearanceCard />
       <MatchHistory userId={user.id} />
       {isAdmin(user) && <AdminUsersCard />}
     </Stack>
@@ -70,6 +72,10 @@ function ProfileCard({ user }: { user: User }) {
   };
 
   const played = user.wins + user.losses + user.draws;
+
+  const { form: allForm, motm } = usePastGameStats();
+  const form = allForm.get(user.id);
+  const motmAwards = motm.get(user.id) ?? 0;
 
   return (
     <Card>
@@ -121,6 +127,15 @@ function ProfileCard({ user }: { user: User }) {
             Played {played} · <strong>{user.wins}</strong> W · <strong>{user.losses}</strong> L ·{' '}
             <strong>{user.draws}</strong> D
           </Typography>
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+            <Typography color="text.secondary">Form</Typography>
+            <FormGuide outcomes={form} />
+            {motmAwards > 0 && (
+              <Typography sx={{ pl: 1 }}>
+                🏅 Man of the Match × <strong>{motmAwards}</strong>
+              </Typography>
+            )}
+          </Stack>
 
           <MyPositions user={user} />
 

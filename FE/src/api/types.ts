@@ -101,6 +101,8 @@ export interface Game {
   location: string;
   /** Directory turf this game is linked to, if any */
   turfId: string | null;
+  /** Set when the teams were picked with Rematch: the earlier game they repeat */
+  rematchOf: { gameId: string; date: string } | null;
   players: string[];
   /** Blue */
   team1: string[];
@@ -110,6 +112,23 @@ export interface Game {
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+  /** Man of the Match vote; opens when the score is saved. Absent on some lists (e.g. match history). */
+  motm?: Motm | null;
+}
+
+/** Anonymous Man of the Match vote: open for 24 hours to the game's squad; tallies only after it closes. */
+export interface Motm {
+  open: boolean;
+  closesAt: string;
+  /** Everyone who played; they can be voted for */
+  candidates: string[];
+  canVote: boolean;
+  hasVoted: boolean;
+  turnout: { voted: number; of: number };
+  /** Null until the vote closes */
+  results: { playerId: string; votes: number }[] | null;
+  /** Empty until the vote closes; more than one on a tie */
+  winners: string[];
 }
 
 export interface GameInput {
@@ -124,6 +143,16 @@ export interface GameInput {
   team1: string[];
   team2: string[];
   score: Score | null;
+  /** Earlier game these teams repeat (Rematch); null clears it, omitted keeps it */
+  rematchOf?: string | null;
+  /** When editing: the game's updatedAt when the form opened, so the server can refuse a stale save */
+  updatedAt?: string;
+}
+
+/** Group-wide settings; admins change them */
+export interface GroupSettings {
+  /** Rematch is offered when at most this many players differ from an earlier game (0–4) */
+  rematchCap: number;
 }
 
 export type EntryKind = 'turf' | 'medical';
