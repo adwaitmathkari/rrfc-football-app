@@ -17,9 +17,10 @@ export const requireAuth: RequestHandler = (req, _res, next) => {
   next();
 };
 
+export const isAdminRole = (role: string | undefined): boolean => role === 'admin' || role === 'superadmin';
+
 export const requireAdmin: RequestHandler = (req, _res, next) => {
-  const role = req.auth?.role;
-  if (role !== 'admin' && role !== 'superadmin') throw new HttpError(403, 'Admin access required');
+  if (!isAdminRole(req.auth?.role)) throw new HttpError(403, 'Admin access required');
   next();
 };
 
