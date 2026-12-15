@@ -10,21 +10,15 @@ const RRFC = { navy: '#1e2a47', red: '#e2332b', orange: '#f7931e', cream: '#fdf6
 const SCHEME_VARS = {
   light: {
     '--rrfc-glass': '255 255 255',
+    '--rrfc-tile': '255 255 255 / 0.96',
     '--rrfc-hairline': '255 255 255 / 0.7',
     '--rrfc-shade': '30 42 71',
-    '--rrfc-glow-a': '247 147 30 / 0.55',
-    '--rrfc-glow-b': '226 51 43 / 0.38',
-    '--rrfc-glow-c': '30 42 71 / 0.34',
-    '--rrfc-glow-d': '255 196 120 / 0.5',
   },
   dark: {
     '--rrfc-glass': '24 30 50',
+    '--rrfc-tile': '38 46 72 / 0.9',
     '--rrfc-hairline': '255 255 255 / 0.1',
     '--rrfc-shade': '0 0 0',
-    '--rrfc-glow-a': '247 147 30 / 0.32',
-    '--rrfc-glow-b': '226 51 43 / 0.36',
-    '--rrfc-glow-c': '64 92 170 / 0.55',
-    '--rrfc-glow-d': '120 40 90 / 0.35',
   },
 };
 
@@ -43,6 +37,9 @@ export function glass(strength: keyof typeof STRENGTH = 'panel') {
     '@media (prefers-reduced-transparency: reduce)': { backgroundColor: solid, backdropFilter: 'none' },
   } as const;
 }
+
+/** Game tiles: near-solid white in light mode (a lighter panel than the glass in dark mode) so they stand out from the page. */
+export const GAME_TILE = { backgroundColor: 'rgb(var(--rrfc-tile))' } as const;
 
 /** Thin bright edge that makes glass catch the light; dimmer in dark mode. */
 export const HAIRLINE = '1px solid rgb(var(--rrfc-hairline))';
@@ -107,29 +104,23 @@ export const theme = createTheme({
           overflowWrap: 'break-word',
           minHeight: '100vh',
         },
-        // Slowly drifting gradient in the crest colours, so the glass always has something to frost.
-        // Oversized and moved with transform only, which the GPU handles without repainting the page.
+        // Faded crest behind the whole app, on the plain page colour. A pseudo-element, so only the image is
+        // faint and the content on top isn't. The JPG has a white background: in light mode `multiply` makes
+        // the white vanish; in dark mode the crest is turned to a pale outline and added with `screen`.
         'body::before': {
           content: '""',
           position: 'fixed',
-          inset: '-25%',
+          inset: 0,
           zIndex: -1,
           pointerEvents: 'none',
-          backgroundImage: [
-            'radial-gradient(38% 34% at 22% 24%, rgb(var(--rrfc-glow-a)), transparent 70%)',
-            'radial-gradient(34% 32% at 80% 26%, rgb(var(--rrfc-glow-b)), transparent 70%)',
-            'radial-gradient(46% 38% at 55% 82%, rgb(var(--rrfc-glow-c)), transparent 70%)',
-            'radial-gradient(30% 28% at 30% 70%, rgb(var(--rrfc-glow-d)), transparent 70%)',
-          ].join(','),
-          // Drifts only on computers: on phones every glass panel would re-blur each frame and drain the battery
-          '@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)': {
-            animation: 'rrfc-drift 40s ease-in-out infinite alternate',
-          },
+          background: 'url(/logo.jpg) center / min(70vw, 520px) no-repeat',
+          opacity: 0.08,
+          mixBlendMode: 'multiply',
         },
-        '@keyframes rrfc-drift': {
-          '0%': { transform: 'translate3d(0, 0, 0) rotate(0deg) scale(1)' },
-          '50%': { transform: 'translate3d(4%, -3%, 0) rotate(8deg) scale(1.06)' },
-          '100%': { transform: 'translate3d(-3%, 4%, 0) rotate(-6deg) scale(1.02)' },
+        ':root.dark body::before': {
+          filter: 'grayscale(1) invert(1)',
+          mixBlendMode: 'screen',
+          opacity: 0.07,
         },
       },
     },

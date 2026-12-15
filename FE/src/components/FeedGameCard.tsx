@@ -4,6 +4,7 @@ import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import { Box, Card, CardActionArea, Chip, IconButton, Stack, Tooltip, Typography } from '@mui/material';
 import { Link as RouterLink } from 'react-router';
 import type { DirectoryEntry, Game } from '../api/types';
+import { GAME_TILE } from '../theme';
 import { outcomeFor, relativeDay, teamOf, teamsComplete } from '../utils/format';
 import { gameShareText, shareToWhatsApp } from '../utils/share';
 import { MotmLine } from './MotmVoteCard';
@@ -31,7 +32,7 @@ export function FeedGameCard({ game, userId, nameOf, turf }: Props) {
       : `Squad of ${game.players.length} · teams not picked${inSquad ? " · you're in" : ''}`;
 
   return (
-    <Card variant="outlined" sx={{ borderColor: 'primary.main', borderWidth: 1.5 }}>
+    <Card variant="outlined" sx={{ ...GAME_TILE, borderColor: 'primary.main', borderWidth: 1.5 }}>
       <Stack direction="row" sx={{ alignItems: 'stretch' }}>
         <CardActionArea component={RouterLink} to={`/games/${game.id}`} sx={{ px: 1.5, py: 1, flex: 1, minWidth: 0 }}>
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>

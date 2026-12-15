@@ -5,8 +5,8 @@ screens stay consistent. Read it before changing any UI.
 
 ## North star: "floodlit glass"
 
-Apple-style calm: frosted glass panels floating over a warm, softly lit background in the
-club's crest colours. Content is the hero; chrome stays light and quiet. It should feel like a
+Apple-style calm: frosted glass panels floating over a plain, warm background with the club's faded
+crest. Content is the hero; chrome stays light and quiet. It should feel like a
 polished phone app, not an admin console.
 
 ## Colour
@@ -15,26 +15,25 @@ polished phone app, not an admin console.
 |---|---|---|
 | Navy (primary) | `#1e2a47` | Text accents, primary buttons, selected states, Blue team |
 | Flame red (error) | `#e2332b` | Live matches, destructive actions, errors |
-| Orange (secondary) | `#f7931e` | Highlights, the background glow |
-| Cream (page) | `#fdf6ee` | Page base under the glow |
+| Orange (secondary) | `#f7931e` | Highlights |
+| Cream (page) | `#fdf6ee` | Page background |
 | Ink | `#16161a` / 60% | Body text / secondary text |
 
-The page background is a slowly drifting gradient of crest-colour glows (orange, red, navy, and a
-warm peach) over cream. It drifts only on computers (on phones it stays still, since moving it would
-make every glass panel re-blur each frame) and never for reduced motion. Never put
-glass on a plain flat colour: the blur needs something behind it to read as glass. No logo
-wallpaper.
+The page background is the plain page colour (cream in light mode, deep navy in dark) with the
+faded RRFC crest centred behind everything: `logo.jpg` at 8% opacity, blended so its white backing
+disappears (pale outline in dark mode). It is fixed, never animates, and stays out of the way of
+content. Glass panels sit over it; keep the crest this faint so text is always easy to read.
 
 ## Light, dark and system
 
 Users pick Light, Dark or System on the Me page (stored per device by MUI; System is the
-default). Dark mode is "floodlit night": a deep navy page (`#0b1020`), smoked glass, and the same
-glows dimmed. In dark mode primary turns a lighter blue (`#9db8ff`) so the Blue team and buttons
+default). Dark mode is "floodlit night": a deep navy page (`#0b1020`), smoked glass, and the crest
+shown as a pale outline. In dark mode primary turns a lighter blue (`#9db8ff`) so the Blue team and buttons
 stay readable.
 
 - Use palette names (`primary.main`, `text.secondary`, `divider`) or the CSS variables, never raw
   hex, so both modes work. In `sx` callbacks use `var(--mui-palette-…)`, not `theme.palette`.
-- Colours outside MUI's palette (glass, edge, shadow, glows) are `--rrfc-*` variables set per
+- Colours outside MUI's palette (glass, edge, shadow) are `--rrfc-*` variables set per
   mode in `theme.ts`, written as "r g b" so any opacity works: `rgb(var(--rrfc-glass) / 0.6)`.
 - Things that are literally a colour stay fixed in both modes: the White team chip, the QR code
   backing, position badges.
