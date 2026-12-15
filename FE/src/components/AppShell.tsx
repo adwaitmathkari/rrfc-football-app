@@ -9,6 +9,7 @@ const TABS = [
   { label: 'Polls', path: '/polls' },
   { label: 'Games', path: '/games' },
   { label: 'Stats', path: '/stats' },
+  { label: 'Directory', path: '/directory' },
 ];
 
 export function AppShell() {
@@ -44,7 +45,15 @@ export function AppShell() {
         {user && (
           <Tabs value={currentTab} variant="fullWidth" textColor="inherit" indicatorColor="primary">
             {TABS.map((t) => (
-              <Tab key={t.path} label={t.label} value={t.path} component={RouterLink} to={t.path} />
+              <Tab
+                key={t.path}
+                label={t.label}
+                value={t.path}
+                component={RouterLink}
+                to={t.path}
+                // Five tabs must fit a phone without scrolling
+                sx={{ minWidth: 0, px: { xs: 0.5, sm: 2 }, fontSize: { xs: 12, sm: 14 } }}
+              />
             ))}
           </Tabs>
         )}

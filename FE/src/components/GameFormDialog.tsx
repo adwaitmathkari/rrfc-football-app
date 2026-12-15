@@ -1,8 +1,11 @@
+import AddIcon from '@mui/icons-material/Add';
 import {
   Alert,
+  Autocomplete,
   Box,
   Button,
   Checkbox,
+  createFilterOptions,
   Dialog,
   DialogActions,
   DialogContent,
@@ -20,8 +23,9 @@ import {
 } from '@mui/material';
 import { type FormEvent, useMemo, useState } from 'react';
 import { api } from '../api/endpoints';
-import type { Game, PublicUser } from '../api/types';
+import type { Game, PublicUser, Turf } from '../api/types';
 import { errorMessage, teamsComplete } from '../utils/format';
+import { DirectoryEntryDialog } from './DirectoryEntryDialog';
 import { PositionBadges } from './PositionBadges';
 
 const MAX_PLAYERS = 40;
@@ -30,20 +34,30 @@ interface Props {
   /** Game to edit; omit to create a new one */
   game?: Game;
   users: PublicUser[];
+  /** Directory turfs, most played first */
+  turfs: Turf[];
+  /** Called after a turf is added from this form, so the caller can reload the list */
+  onTurfAdded: () => void;
   onClose: () => void;
   onSaved: (game: Game) => void;
 }
+
+type TurfOption = Turf | { create: string };
+const turfFilter = createFilterOptions<TurfOption>({
+  stringify: (o) => ('create' in o ? o.create : `${o.name} ${o.area ?? ''}`),
+});
 
 /**
  * Game details and squad. Teams are picked separately (TeamPickerDialog); the score can only be
  * entered once every squad player is on a team. Rendered only while open, so state starts fresh.
  */
-export function GameFormDialog({ game, users, onClose, onSaved }: Props) {
+export function GameFormDialog({ game, users, turfs, onTurfAdded, onClose, onSaved }: Props) {
   const fullScreen = useMediaQuery((theme: Theme) => theme.breakpoints.down('sm'));
   const [date, setDate] = useState(game?.date ?? '');
   const [timeFrom, setTimeFrom] = useState(game?.timeFrom ?? '');
   const [timeTo, setTimeTo] = useState(game?.timeTo ?? '');
-  const [location, setLocation] = useState(game?.location ?? '');
+  const [turfId, setTurfId] = useState<string | null>(game?.turfId ?? null);
+  const [addingTurf, setAddingTurf] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>(game?.players ?? []);
   const [scoreBlue, setScoreBlue] = useState(game?.score ? String(game.score.team1) : '');
   const [scoreWhite, setScoreWhite] = useState(game?.score ? String(game.score.team2) : '');
@@ -62,7 +76,14 @@ export function GameFormDialog({ game, users, onClose, onSaved }: Props) {
   const canScore = teamsComplete({ players: selected, team1, team2 });
   const hasScore = scoreBlue !== '' || scoreWhite !== '';
 
+  const turf = turfs.find((t) => t.id === turfId);
+  // An older game whose location was typed by hand and isn't linked to a turf yet
+  const legacyLocation = game && !game.turfId && !turfId ? game.location : null;
+  // The game's own turf when the turf list hasn't loaded (or failed): keep the link rather than drop it
+  const keptTurf = !turf && game?.turfId && turfId === game.turfId ? { id: game.turfId, name: game.location } : null;
+
   const problems: string[] = [];
+  if (!turf && !keptTurf && !legacyLocation) problems.push('Pick a turf.');
   if (selected.length < 2) problems.push('Select at least 2 players.');
   if (timeFrom && timeTo && timeTo <= timeFrom) problems.push('End time must be after start time.');
   if (hasScore && !canScore) problems.push('Pick teams for every player before entering a score.');
@@ -82,7 +103,9 @@ export function GameFormDialog({ game, users, onClose, onSaved }: Props) {
       date,
       timeFrom,
       timeTo,
-      location: location.trim(),
+      // The server replaces this with the turf's name when turfId is set
+      location: turf?.name ?? keptTurf?.name ?? legacyLocation ?? '',
+      turfId: turf?.id ?? keptTurf?.id ?? null,
       players: selected,
       team1,
       team2,
@@ -137,12 +160,53 @@ export function GameFormDialog({ game, users, onClose, onSaved }: Props) {
                   />
                 </Stack>
               </Stack>
-              <TextField
-                label="Location"
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                slotProps={{ htmlInput: { maxLength: 100 } }}
-                required
+              <Autocomplete<TurfOption>
+                options={turfs}
+                value={turf ?? null}
+                onChange={(_e, option) => {
+                  if (option && 'create' in option) setAddingTurf(option.create);
+                  else setTurfId(option?.id ?? null);
+                }}
+                getOptionLabel={(o) => ('create' in o ? o.create : o.name)}
+                isOptionEqualToValue={(a, b) => !('create' in a) && !('create' in b) && a.id === b.id}
+                filterOptions={(options, state) => {
+                  const filtered = turfFilter(options, state);
+                  const typed = state.inputValue.trim();
+                  const exists = options.some((o) => !('create' in o) && o.name.toLowerCase() === typed.toLowerCase());
+                  return typed && !exists ? [...filtered, { create: typed }] : filtered;
+                }}
+                renderOption={({ key, ...props }, o) => (
+                  <li key={'create' in o ? '__create' : o.id} {...props}>
+                    {'create' in o ? (
+                      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', color: 'primary.main' }}>
+                        <AddIcon fontSize="small" />
+                        <span>Add “{o.create}” as a new turf</span>
+                      </Stack>
+                    ) : (
+                      <Box>
+                        <Typography>{o.name}</Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          {[o.area, o.playCount > 0 ? `played ${o.playCount}×` : 'not played yet'].filter(Boolean).join(' · ')}
+                        </Typography>
+                      </Box>
+                    )}
+                  </li>
+                )}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="Turf"
+                    required={!legacyLocation && !keptTurf}
+                    placeholder={keptTurf?.name ?? 'Search or add a turf'}
+                    helperText={
+                      legacyLocation
+                        ? `Currently “${legacyLocation}” (typed by hand). Pick a turf to link it, or leave empty to keep it.`
+                        : keptTurf
+                          ? `Currently “${keptTurf.name}”. Leave empty to keep it.`
+                          : undefined
+                    }
+                  />
+                )}
               />
             </Stack>
 
@@ -214,6 +278,18 @@ export function GameFormDialog({ game, users, onClose, onSaved }: Props) {
           </Button>
         </DialogActions>
       </form>
+      {addingTurf !== null && (
+        <DirectoryEntryDialog
+          kind="turf"
+          initialName={addingTurf}
+          onClose={() => setAddingTurf(null)}
+          onSaved={(entry) => {
+            setAddingTurf(null);
+            setTurfId(entry.id);
+            onTurfAdded();
+          }}
+        />
+      )}
     </Dialog>
   );
 }

@@ -1,12 +1,16 @@
-import { GetCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
+import { GetCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { db, scanAll, tables } from '../db.js';
+import { nowIso } from '../time.js';
 
 export interface Game {
   id: string;
   date: string; // YYYY-MM-DD
   timeFrom: string; // HH:mm
   timeTo: string; // HH:mm
+  /** Display name; copied from the turf when `turfId` is set */
   location: string;
+  /** Directory turf this game was played at, if linked */
+  turfId?: string;
   players: string[];
   team1: string[]; // Blue
   team2: string[]; // White
@@ -88,12 +92,27 @@ export async function saveGameWithStats(game: Game, previous?: Game): Promise<vo
   await db.send(new TransactWriteCommand({ TransactItems: [gameWrite, ...statWrites] }));
 }
 
+/** Links an existing game to a turf without touching teams, score or stats. */
+export async function setGameTurf(gameId: string, turfId: string, location: string): Promise<void> {
+  await db.send(
+    new UpdateCommand({
+      TableName: tables.games,
+      Key: { id: gameId },
+      UpdateExpression: 'SET turfId = :turfId, #location = :location, updatedAt = :now',
+      ConditionExpression: 'attribute_exists(id)',
+      ExpressionAttributeNames: { '#location': 'location' },
+      ExpressionAttributeValues: { ':turfId': turfId, ':location': location, ':now': nowIso() },
+    }),
+  );
+}
+
 export const toGameDto = (g: Game) => ({
   id: g.id,
   date: g.date,
   timeFrom: g.timeFrom,
   timeTo: g.timeTo,
   location: g.location,
+  turfId: g.turfId ?? null,
   players: g.players,
   team1: g.team1,
   team2: g.team2,

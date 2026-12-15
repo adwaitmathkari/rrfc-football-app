@@ -7,6 +7,7 @@ import { config } from './config.js';
 import { errorHandler } from './errors.js';
 import { adminRouter } from './routes/admin.js';
 import { authRouter } from './routes/auth.js';
+import { directoryRouter } from './routes/directory.js';
 import { gamesRouter } from './routes/games.js';
 import { pollsRouter } from './routes/polls.js';
 import { usersRouter } from './routes/users.js';
@@ -28,6 +29,7 @@ app.use('/api/users', requireAuth, usersRouter);
 app.use('/api/admin', requireAuth, requireAdmin, adminRouter);
 app.use('/api/polls', requireAuth, pollsRouter);
 app.use('/api/games', requireAuth, gamesRouter);
+app.use('/api/directory', requireAuth, directoryRouter);
 
 app.use((_req, res) => {
   res.status(404).json({ error: 'Not found' });

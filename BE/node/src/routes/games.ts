@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { currentUser, requireAdmin } from '../auth/middleware.js';
 import { HttpError } from '../errors.js';
 import { type Game, findGameById, listGames, saveGameWithStats, toGameDto } from '../repositories/games.js';
+import { findEntryById } from '../repositories/directory.js';
 import { findUsersByIds } from '../repositories/users.js';
 import { gameEndsAt, nowIso } from '../time.js';
 import { type GameInput, gameSchema } from '../validation.js';
@@ -33,12 +34,19 @@ async function buildGame(input: GameInput, base: Pick<Game, 'id' | 'createdBy' |
   const { players } = input;
   const found = await findUsersByIds(players);
   if (found.length !== players.length) throw new HttpError(400, 'One or more players do not exist');
+  let location = input.location;
+  if (input.turfId) {
+    const turf = await findEntryById(input.turfId);
+    if (turf?.kind !== 'turf') throw new HttpError(400, 'Turf not found');
+    location = turf.name;
+  }
   return {
     ...base,
     date: input.date,
     timeFrom: input.timeFrom,
     timeTo: input.timeTo,
-    location: input.location,
+    location,
+    ...(input.turfId && { turfId: input.turfId }),
     players,
     team1: input.team1,
     team2: input.team2,
