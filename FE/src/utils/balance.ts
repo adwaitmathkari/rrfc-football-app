@@ -37,6 +37,22 @@ function unfairness(blue: Player[], white: Player[]): number {
   return score;
 }
 
+/**
+ * Adds a few players to teams that are already set (e.g. a rematch), trying every way to place
+ * them and keeping the fairest. Meant for a handful of players (2 players = 4 options).
+ */
+export function placeNewcomers(blue: Player[], white: Player[], newcomers: Player[]): { blue: string[]; white: string[] } {
+  let best = { score: Infinity, blue, white };
+  for (let mask = 0; mask < 1 << newcomers.length; mask++) {
+    const b = [...blue, ...newcomers.filter((_, i) => mask & (1 << i))];
+    const w = [...white, ...newcomers.filter((_, i) => !(mask & (1 << i)))];
+    // Keep team sizes within one of each other
+    const score = unfairness(b, w) + (Math.abs(b.length - w.length) > 1 ? 5 : 0);
+    if (score < best.score) best = { score, blue: b, white: w };
+  }
+  return { blue: best.blue.map((p) => p.id), white: best.white.map((p) => p.id) };
+}
+
 /** Same key for a split and its mirror image (Blue and White swapped). */
 const splitKey = (blue: string[], white: string[]) => [[...blue].sort().join(','), [...white].sort().join(',')].sort().join('|');
 

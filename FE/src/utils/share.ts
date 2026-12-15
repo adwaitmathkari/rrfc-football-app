@@ -1,5 +1,5 @@
 import type { DirectoryEntry, Game } from '../api/types';
-import { formatDate, teamsComplete } from './format';
+import { formatDate, teamsComplete, shortDate } from './format';
 import { mapsLink } from './upi';
 
 /** WhatsApp-formatted game summary (*bold* is WhatsApp markup). With a turf, adds directions and who to pay. */
@@ -10,6 +10,7 @@ export function gameShareText(
 ): string {
   const team = (ids: string[]) => ids.map(nameOf).join(', ');
   const lines = ['⚽ *RRFC game*', `📅 ${formatDate(game.date)} · ${game.timeFrom}–${game.timeTo}`];
+  if (game.rematchOf) lines.push(`🔁 Rematch of ${shortDate(game.rematchOf.date)}`);
   lines.push(`📍 ${turf?.name ?? game.location}`);
   if (turf) lines.push(`🗺️ ${mapsLink(turf)}`);
   lines.push('');
