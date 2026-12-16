@@ -246,9 +246,14 @@ export interface ClubFeed {
   unavailable: string[];
 }
 
-/** A player's rating: the admins' base (null until rated, then 6 is used) plus form from results. */
+/**
+ * A player's rating: base plus form. The base is the admins' rating plus what results have added since
+ * (null until rated, then 6 is used).
+ */
 export interface PlayerRating {
   base: number | null;
+  /** How much results have moved the base since the admins last rated */
+  fromResults: number;
   form: number;
   rating: number;
   /** Admins only: who gave the base rating */
@@ -271,6 +276,7 @@ export interface PlayerTask {
     games: number;
     last5: ('W' | 'D' | 'L')[];
     base: number | null;
+    fromResults: number;
     form: number;
     rating: number | null;
   };

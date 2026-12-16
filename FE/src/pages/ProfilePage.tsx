@@ -52,14 +52,16 @@ export function ProfilePage() {
   );
 }
 
-/** Your own rating: base from the admins plus form. */
+const signed = (n: number) => (n > 0 ? `+${n.toFixed(2)}` : n < 0 ? `−${Math.abs(n).toFixed(2)}` : '± 0');
+
+/** Your own rating: base (the admins' rating plus results since) plus form. */
 function MyRating({ userId }: { userId: string }) {
   const ratings = useLoad(api.ratings);
   const [info, setInfo] = useState(false);
   const mine = ratings.data?.[userId];
   if (!mine) return null;
   const form = mine.form;
-  const formText = form > 0 ? `+${form.toFixed(2)}` : form < 0 ? `−${Math.abs(form).toFixed(2)}` : '± 0';
+  const formText = signed(form);
   return (
     <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
       <Typography sx={{ fontSize: 36, fontWeight: 800, lineHeight: 1, color: 'primary.main' }}>
@@ -67,7 +69,10 @@ function MyRating({ userId }: { userId: string }) {
       </Typography>
       <Box>
         <Typography variant="body2" color="text.secondary">
-          {mine.base === null ? 'Not rated yet (counts as 6)' : `Base ${+mine.base.toFixed(2)}`} · form{' '}
+          {mine.base === null
+            ? 'Not rated yet (counts as 6)'
+            : `Base ${+mine.base.toFixed(2)}${mine.fromResults !== 0 ? ` (results ${signed(mine.fromResults)})` : ''}`}{' '}
+          · form{' '}
           <Box component="span" sx={{ fontWeight: 700, color: form > 0 ? 'success.main' : form < 0 ? 'error.main' : 'text.secondary' }}>
             {formText}
           </Box>
