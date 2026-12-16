@@ -162,25 +162,44 @@ export async function drawLineup(
   ctx.fillRect(0, 0, W, H);
 
   // Header: crest, title, date and place, score if there is one
+  // Same as the app bar: the whole logo on white with rounded corners, scaled up
   const crest = await loadImage('/logo.jpg');
+  let textX = 60;
   if (crest) {
+    const scale = 2.75; // app bar logo is 40px tall
+    const pad = 2 * scale;
+    const boxH = 40 * scale;
+    const imgH = boxH - pad * 2;
+    const imgW = (imgH * crest.naturalWidth) / crest.naturalHeight;
+    const boxW = imgW + pad * 2;
+    // CSS shrinks a corner radius that doesn't fit (24px on a 40px box), which gives the soft oval
+    const want = 24 * scale;
+    const radius = want * Math.min(1, boxW / (2 * want), boxH / (2 * want));
+    const bx = 60;
+    const by = 92 - boxH / 2;
     ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.35)';
+    ctx.shadowBlur = 14;
     ctx.beginPath();
-    ctx.arc(110, 92, 50, 0, Math.PI * 2);
+    ctx.roundRect(bx, by, boxW, boxH, radius);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.shadowBlur = 0;
     ctx.clip();
-    ctx.drawImage(crest, 60, 42, 100, 100);
+    ctx.drawImage(crest, bx + pad, by + pad, imgW, imgH);
     ctx.restore();
+    textX = bx + boxW + 28;
   }
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#ff8a3d';
   ctx.font = `700 24px ${FONT}`;
-  ctx.fillText(`RRFC · ${size} v ${size}`, 186, 70);
+  ctx.fillText(`RRFC · ${size} v ${size}`, textX, 70);
   ctx.fillStyle = '#ffffff';
   ctx.font = `800 54px ${FONT}`;
-  ctx.fillText('Blue vs White', 186, 124);
+  ctx.fillText('Blue vs White', textX, 124);
   ctx.fillStyle = 'rgba(255,255,255,0.72)';
   ctx.font = `500 26px ${FONT}`;
-  ctx.fillText(fit(ctx, `${formatDate(game.date)} · ${game.timeFrom} · ${place}`, game.score ? 640 : 830), 186, 160);
+  ctx.fillText(fit(ctx, `${formatDate(game.date)} · ${game.timeFrom} · ${place}`, game.score ? 780 - textX : W - 60 - textX), textX, 160);
   if (game.score) {
     ctx.textAlign = 'right';
     ctx.fillStyle = '#ffffff';
