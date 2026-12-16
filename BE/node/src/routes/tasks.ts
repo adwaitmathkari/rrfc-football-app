@@ -55,6 +55,7 @@ tasksRouter.get('/', async (req, res) => {
           games: r?.games ?? 0,
           last5: r?.last5 ?? [],
           base: r?.base ?? null,
+          fromResults: r?.fromResults ?? 0,
           form: r?.form ?? 0,
           rating: r?.rating ?? null,
         },
@@ -118,6 +119,7 @@ ratingsRouter.get('/', async (req, res) => {
             u.id,
             {
               base: r.base,
+              fromResults: r.fromResults,
               form: r.form,
               rating: r.rating,
               ...(admin && { ratedBy: (u.ratingVotes ?? []).map((v) => ({ name: nameOf(v.adminId), rating: v.rating })) }),

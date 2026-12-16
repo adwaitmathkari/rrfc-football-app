@@ -97,8 +97,9 @@ export function PlayerTaskCard({ task, onDone }: { task: PlayerTask; onDone: () 
 
           {check && p.rating !== null && (
             <Typography variant="body2">
-              Rating <strong>{p.rating.toFixed(1)}</strong> (base {p.base ?? 6} · form {signed(p.form)}). Change the base,
-              or keep it.
+              Rating <strong>{p.rating.toFixed(1)}</strong> (base {p.base === null ? 6 : +p.base.toFixed(2)}
+              {p.fromResults !== 0 && <>, of which results {signed(p.fromResults)}</>} · form {signed(p.form)}). Change the
+              base, or keep it.
             </Typography>
           )}
 
