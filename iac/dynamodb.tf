@@ -153,6 +153,27 @@ resource "aws_dynamodb_table" "settings" {
   }
 }
 
+# Admin to-dos: rating players and the monthly rating check (turf-details tasks are worked out, not stored)
+resource "aws_dynamodb_table" "tasks" {
+  name                        = "${local.table_prefix}tasks"
+  billing_mode                = "PAY_PER_REQUEST"
+  hash_key                    = "id"
+  deletion_protection_enabled = true
+
+  attribute {
+    name = "id"
+    type = "S"
+  }
+
+  point_in_time_recovery {
+    enabled = true
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
 locals {
-  tables = [aws_dynamodb_table.users, aws_dynamodb_table.polls, aws_dynamodb_table.games, aws_dynamodb_table.directory, aws_dynamodb_table.motm, aws_dynamodb_table.settings]
+  tables = [aws_dynamodb_table.users, aws_dynamodb_table.polls, aws_dynamodb_table.games, aws_dynamodb_table.directory, aws_dynamodb_table.motm, aws_dynamodb_table.settings, aws_dynamodb_table.tasks]
 }

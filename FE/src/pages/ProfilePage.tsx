@@ -1,4 +1,5 @@
 import EditIcon from '@mui/icons-material/Edit';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import {
   Alert,
   Box,
@@ -27,6 +28,7 @@ import { ChangePasswordDialog } from '../components/ChangePasswordDialog';
 import { FormGuide } from '../components/FormGuide';
 import { POSITION_META, PositionDot } from '../components/PositionBadges';
 import { PositionsEditor } from '../components/PositionsEditor';
+import { RatingInfoDialog } from '../components/RatingInfoDialog';
 import { TeamChip } from '../components/TeamChip';
 import { useAuth } from '../context/AuthContext';
 import { useLoad, usePastGameStats } from '../hooks/useLoad';
@@ -46,6 +48,38 @@ export function ProfilePage() {
       <AppearanceCard />
       <MatchHistory userId={user.id} />
       {isAdmin(user) && <AdminUsersCard />}
+    </Stack>
+  );
+}
+
+/** Your own rating: base from the admins plus form. */
+function MyRating({ userId }: { userId: string }) {
+  const ratings = useLoad(api.ratings);
+  const [info, setInfo] = useState(false);
+  const mine = ratings.data?.[userId];
+  if (!mine) return null;
+  const form = mine.form;
+  const formText = form > 0 ? `+${form.toFixed(2)}` : form < 0 ? `−${Math.abs(form).toFixed(2)}` : '± 0';
+  return (
+    <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+      <Typography sx={{ fontSize: 36, fontWeight: 800, lineHeight: 1, color: 'primary.main' }}>
+        {mine.rating.toFixed(1)}
+      </Typography>
+      <Box>
+        <Typography variant="body2" color="text.secondary">
+          {mine.base === null ? 'Not rated yet (counts as 6)' : `Base ${+mine.base.toFixed(2)}`} · form{' '}
+          <Box component="span" sx={{ fontWeight: 700, color: form > 0 ? 'success.main' : form < 0 ? 'error.main' : 'text.secondary' }}>
+            {formText}
+          </Box>
+        </Typography>
+        <Typography variant="caption" color="text.secondary">
+          Your rating
+        </Typography>
+      </Box>
+      <IconButton size="small" onClick={() => setInfo(true)} aria-label="How ratings work">
+        <InfoOutlinedIcon fontSize="small" />
+      </IconButton>
+      {info && <RatingInfoDialog onClose={() => setInfo(false)} />}
     </Stack>
   );
 }
@@ -112,6 +146,8 @@ function ProfileCard({ user }: { user: User }) {
               </IconButton>
             </Stack>
           )}
+
+          <MyRating userId={user.id} />
 
           <Stack direction="row" spacing={1}>
             <Chip size="small" label={user.role} color={isAdmin(user) ? 'secondary' : 'default'} />

@@ -1,0 +1,79 @@
+import { type Game, hasScore } from './repositories/games.js';
+import type { User } from './repositories/users.js';
+import { gameStartsAt } from './time.js';
+
+/** Every rating stays between these. */
+export const MIN_RATING = 3;
+export const MAX_RATING = 10;
+/** Players without a base rating yet count as this. */
+export const DEFAULT_RATING = 6;
+/** How far a result moves form, how much old form fades each game, and its limit. */
+const FORM_STEP = 0.15;
+const FORM_FADE = 0.9;
+const FORM_CAP = 0.5;
+
+export interface PlayerRating {
+  /** The admins' base rating, or null if not rated yet (then 6 is used) */
+  base: number | null;
+  form: number;
+  /** base (or 6) + form, between 3 and 10 */
+  rating: number;
+  /** Results of their last 5 games, oldest first */
+  last5: ('W' | 'D' | 'L')[];
+  games: number;
+  lastPlayed: string | null;
+}
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const round2 = (v: number) => Math.round(v * 100) / 100;
+
+/**
+ * Replays every scored game in order. Before each game, each team's chance of winning comes from the
+ * players' average ratings; afterwards each player's form moves by FORM_STEP × (result − expected),
+ * after fading the old form. So a surprise win counts for more than an expected one.
+ */
+export function computeRatings(users: User[], games: Game[]): Map<string, PlayerRating> {
+  const out = new Map<string, PlayerRating>(
+    users.map((u) => [
+      u.id,
+      { base: u.baseRating ?? null, form: 0, rating: u.baseRating ?? DEFAULT_RATING, last5: [], games: 0, lastPlayed: null },
+    ]),
+  );
+  const get = (id: string) => {
+    let r = out.get(id);
+    if (!r) {
+      r = { base: null, form: 0, rating: DEFAULT_RATING, last5: [], games: 0, lastPlayed: null };
+      out.set(id, r);
+    }
+    return r;
+  };
+  const value = (r: PlayerRating) => clamp((r.base ?? DEFAULT_RATING) + r.form, MIN_RATING, MAX_RATING);
+  const avg = (ids: string[]) => ids.reduce((s, id) => s + value(get(id)), 0) / ids.length;
+
+  const scored = games
+    .filter((g) => hasScore(g) && g.team1.length > 0 && g.team2.length > 0)
+    .sort((a, b) => gameStartsAt(a.date, a.timeFrom).getTime() - gameStartsAt(b.date, b.timeFrom).getTime());
+  for (const g of scored) {
+    const s1 = g.scoreTeam1 ?? 0;
+    const s2 = g.scoreTeam2 ?? 0;
+    const blueExpected = 1 / (1 + 10 ** ((avg(g.team2) - avg(g.team1)) / 2));
+    const blueResult = s1 === s2 ? 0.5 : s1 > s2 ? 1 : 0;
+    for (const [team, diff, result] of [
+      [g.team1, blueResult - blueExpected, s1 > s2 ? 'W' : s1 < s2 ? 'L' : 'D'],
+      [g.team2, blueExpected - blueResult, s2 > s1 ? 'W' : s2 < s1 ? 'L' : 'D'],
+    ] as const) {
+      for (const id of team) {
+        const r = get(id);
+        r.form = clamp(r.form * FORM_FADE + FORM_STEP * diff, -FORM_CAP, FORM_CAP);
+        r.last5 = [...r.last5, result].slice(-5);
+        r.games++;
+        r.lastPlayed = g.date;
+      }
+    }
+  }
+  for (const r of out.values()) {
+    r.form = round2(r.form);
+    r.rating = round2(value(r));
+  }
+  return out;
+}

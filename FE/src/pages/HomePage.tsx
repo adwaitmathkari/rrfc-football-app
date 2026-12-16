@@ -1,18 +1,22 @@
 import GroupsIcon from '@mui/icons-material/Groups';
 import SportsSoccerIcon from '@mui/icons-material/SportsSoccer';
 import StarIcon from '@mui/icons-material/Star';
-import { Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Stack, Typography } from '@mui/material';
+import TaskAltIcon from '@mui/icons-material/TaskAlt';
+import { Alert, Badge, Box, Button, Card, CardContent, Chip, CircularProgress, Stack, Typography } from '@mui/material';
 import { type ReactElement, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api/endpoints';
-import type { Game, Match, Poll } from '../api/types';
+import type { DirectoryEntry, Game, Match, Poll, Tasks } from '../api/types';
 import { ClubPickerDialog } from '../components/ClubPickerDialog';
+import { DirectoryEntryDialog } from '../components/DirectoryEntryDialog';
 import { FeedGameCard } from '../components/FeedGameCard';
 import { MatchRow } from '../components/MatchRow';
 import { MotmVoteCard } from '../components/MotmVoteCard';
 import { PollCard } from '../components/PollCard';
+import { PlayerTaskCard, RatingPanelIntro, TasksEmpty, TurfTaskCard } from '../components/TaskCards';
 import { useAuth } from '../context/AuthContext';
 import { useLoad, useUsers } from '../hooks/useLoad';
 import { gameStartsAt } from '../utils/format';
+import { isAdmin } from '../utils/roles';
 
 type Filter = 'rrfc' | 'mine' | 'friends';
 const FILTERS_KEY = 'rrfc.feedFilters';
@@ -36,6 +40,8 @@ function loadFilters(): Set<Filter> {
 const loadActivePolls = () => api.polls('active');
 const loadUpcoming = () => api.games('upcoming');
 const loadPast = () => api.games('past');
+const noTasks = (): Promise<Tasks | null> => Promise.resolve(null);
+const INTRO_KEY = 'rrfc.ratingIntroSeen';
 
 type FeedItem = { at: string; key: string } & ({ kind: 'game'; game: Game } | { kind: 'match'; match: Match });
 const gameItem = (game: Game): FeedItem => ({ kind: 'game', game, at: gameStartsAt(game).toISOString(), key: `g${game.id}` });
@@ -55,6 +61,12 @@ export function HomePage() {
   const upcomingGames = useLoad(loadUpcoming);
   const pastGames = useLoad(loadPast);
   const directory = useLoad(api.directory);
+  // Admin to-dos; the chip shows the count, tapping it shows the cards
+  const admin = isAdmin(user);
+  const tasks = useLoad(admin ? api.tasks : noTasks);
+  const [showTasks, setShowTasks] = useState(false);
+  const [introOpen, setIntroOpen] = useState(false);
+  const [fillingTurf, setFillingTurf] = useState<DirectoryEntry | null>(null);
 
   const scope = filters.has('friends') ? 'group' : filters.has('mine') ? 'mine' : null;
   const loadClubFeed = useCallback(() => (scope ? api.clubFeed(scope) : Promise.resolve(null)), [scope]);
@@ -144,6 +156,13 @@ export function HomePage() {
       />
     );
 
+  const taskCount = (tasks.data?.players.length ?? 0) + (tasks.data?.turfs.length ?? 0);
+  const toggleTasks = () => {
+    if (!showTasks && !localStorage.getItem(INTRO_KEY)) setIntroOpen(true);
+    setShowTasks(!showTasks);
+  };
+  const reloadTasks = () => void tasks.reload();
+
   const clubsOn = scope !== null;
   const noClubs = filters.has('mine') && user.clubs.length === 0;
   const loading = upcomingGames.loading || pastGames.loading || (clubsOn && clubFeed.loading);
@@ -160,7 +179,37 @@ export function HomePage() {
           on={filters.has('friends')}
           onClick={() => toggle('friends')}
         />
+        {admin && (
+          <Badge badgeContent={taskCount} color="error" overlap="rectangular" sx={{ '& .MuiBadge-badge': { top: 4, right: 4 } }}>
+            <Chip
+              label="Tasks"
+              icon={<TaskAltIcon />}
+              onClick={toggleTasks}
+              color="secondary"
+              variant={showTasks ? 'filled' : 'outlined'}
+              aria-pressed={showTasks}
+              aria-label={`Tasks, ${taskCount} to do`}
+            />
+          </Badge>
+        )}
       </Stack>
+
+      {showTasks && (
+        <Section title="Tasks">
+          {tasks.error && <Alert severity="error">{tasks.error}</Alert>}
+          {tasks.loading && !tasks.data && <CircularProgress size={24} />}
+          {tasks.data && taskCount === 0 && <TasksEmpty />}
+          {tasks.data?.players.map((t) => <PlayerTaskCard key={t.id} task={t} onDone={reloadTasks} />)}
+          {tasks.data?.turfs.map((t) => (
+            <TurfTaskCard
+              key={t.id}
+              task={t}
+              onFill={() => setFillingTurf(directory.data?.turfs.find((x) => x.id === t.turfId) ?? null)}
+              onSkip={() => void api.skipTask(t.id).then(reloadTasks, reloadTasks)}
+            />
+          ))}
+        </Section>
+      )}
 
       {error && <Alert severity="error">{error}</Alert>}
       {clubsOn && clubFeed.error && (
@@ -215,6 +264,27 @@ export function HomePage() {
         </>
       )}
 
+      {introOpen && (
+        <RatingPanelIntro
+          count={tasks.data?.players.filter((t) => t.type === 'rate').length ?? 0}
+          onClose={() => {
+            localStorage.setItem(INTRO_KEY, '1');
+            setIntroOpen(false);
+          }}
+        />
+      )}
+      {fillingTurf && (
+        <DirectoryEntryDialog
+          kind="turf"
+          entry={fillingTurf}
+          onClose={() => setFillingTurf(null)}
+          onSaved={() => {
+            setFillingTurf(null);
+            void directory.reload();
+            reloadTasks();
+          }}
+        />
+      )}
       {pickingClubs && <ClubPickerDialog onClose={() => setPickingClubs(false)} onSaved={() => void clubFeed.reload()} />}
     </Stack>
   );
