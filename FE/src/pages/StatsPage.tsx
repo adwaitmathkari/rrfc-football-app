@@ -1,8 +1,17 @@
+import TuneIcon from '@mui/icons-material/Tune';
 import {
   Alert,
+  Box,
+  Button,
   Chip,
   CircularProgress,
+  Drawer,
+  List,
+  ListItem,
+  ListItemText,
   Paper,
+  Stack,
+  Switch,
   Table,
   TableBody,
   TableCell,
@@ -12,35 +21,84 @@ import {
   TableSortLabel,
   Typography,
 } from '@mui/material';
-import { useMemo, useState } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useState } from 'react';
+import { api } from '../api/endpoints';
+import type { PublicUser, StatsColumn } from '../api/types';
 import { FormGuide } from '../components/FormGuide';
-import { usePastGameStats, useUsers } from '../hooks/useLoad';
+import { PositionBadges } from '../components/PositionBadges';
+import { useAuth } from '../context/AuthContext';
+import { useLoad, usePastGameStats, useUsers } from '../hooks/useLoad';
+import { errorMessage } from '../utils/format';
+import { isAdmin } from '../utils/roles';
 
-type SortKey = 'wins' | 'losses' | 'draws';
-
-const COLUMNS: { key: SortKey; label: string }[] = [
-  { key: 'wins', label: 'Wins' },
-  { key: 'losses', label: 'Losses' },
-  { key: 'draws', label: 'Draws' },
+/** In the order they appear in the table. */
+const OPTIONS: { key: StatsColumn; label: string; hint: string }[] = [
+  { key: 'positions', label: 'Positions', hint: 'Preferred positions' },
+  { key: 'rating', label: 'Rating', hint: 'Base from the admins plus form' },
+  { key: 'form', label: 'Form', hint: 'How results moved the rating lately' },
+  { key: 'last5', label: 'Last 5 games', hint: 'Wins, draws and losses, newest on the right' },
+  { key: 'record', label: 'Wins, losses, draws', hint: 'With games played' },
+  { key: 'motm', label: 'Man of the Match', hint: 'Awards won' },
 ];
 
+const DEFAULTS: Record<'player' | 'admin', StatsColumn[]> = {
+  player: ['form', 'record'],
+  admin: ['rating', 'form', 'last5', 'record', 'motm'],
+};
+
+type SortKey = 'rating' | 'form' | 'played' | 'wins' | 'losses' | 'draws' | 'motm';
+/** The column that has to be on for each sort */
+const SORT_COLUMN: Record<SortKey, StatsColumn> = {
+  rating: 'rating',
+  form: 'form',
+  played: 'record',
+  wins: 'record',
+  losses: 'record',
+  draws: 'record',
+  motm: 'motm',
+};
+
+const signed = (n: number) => (n > 0 ? `+${n.toFixed(2)}` : n < 0 ? `−${Math.abs(n).toFixed(2)}` : '± 0');
+
 export function StatsPage() {
-  const { user } = useAuth();
+  const { user, setUser } = useAuth();
   const { users, error, loading } = useUsers();
   const { form, motm } = usePastGameStats();
+  const ratings = useLoad(api.ratings);
   const [sortKey, setSortKey] = useState<SortKey>('wins');
   const [direction, setDirection] = useState<'asc' | 'desc'>('desc');
+  const [picking, setPicking] = useState(false);
 
-  const rows = useMemo(() => {
-    const sign = direction === 'asc' ? 1 : -1;
-    return users
-      .filter((u) => u.status === 'active')
-      .sort((a, b) => sign * (a[sortKey] - b[sortKey]) || a.name.localeCompare(b.name));
-  }, [users, sortKey, direction]);
+  const defaults = DEFAULTS[isAdmin(user) ? 'admin' : 'player'];
+  const shown = new Set(user?.statsColumns ?? defaults);
+  const on = (c: StatsColumn) => shown.has(c);
+  // If the sorted column was switched off, sort by the first one that's left
+  const firstSort = (['wins', 'rating', 'form', 'motm'] as SortKey[]).find((k) => on(SORT_COLUMN[k]));
+  const activeSort: SortKey | undefined = on(SORT_COLUMN[sortKey]) ? sortKey : firstSort;
+
+  const value = (u: PublicUser, key: SortKey): number => {
+    const r = ratings.data?.[u.id];
+    switch (key) {
+      case 'rating':
+        return r?.rating ?? 0;
+      case 'form':
+        return r?.form ?? 0;
+      case 'played':
+        return u.wins + u.losses + u.draws;
+      case 'motm':
+        return motm.get(u.id) ?? 0;
+      default:
+        return u[key];
+    }
+  };
+
+  const sign = direction === 'asc' ? 1 : -1;
+  const rows = users
+    .filter((u) => u.status === 'active')
+    .sort((a, b) => (activeSort ? sign * (value(a, activeSort) - value(b, activeSort)) : 0) || a.name.localeCompare(b.name));
 
   const sortBy = (key: SortKey) => {
-    if (key === sortKey) {
+    if (key === activeSort) {
       setDirection((d) => (d === 'asc' ? 'desc' : 'asc'));
     } else {
       setSortKey(key);
@@ -48,61 +106,197 @@ export function StatsPage() {
     }
   };
 
+  const head = (key: SortKey, label: string, title?: string) => (
+    <TableCell align="right" title={title} sortDirection={activeSort === key ? direction : false}>
+      <TableSortLabel active={activeSort === key} direction={activeSort === key ? direction : 'desc'} onClick={() => sortBy(key)}>
+        {label}
+      </TableSortLabel>
+    </TableCell>
+  );
+
   if (loading) return <CircularProgress size={24} />;
   if (error) return <Alert severity="error">{error}</Alert>;
 
   return (
     <>
-      <Typography variant="h5" sx={{ mb: 2 }}>
-        Player stats
-      </Typography>
+      <Stack direction="row" sx={{ mb: 2, alignItems: 'center', justifyContent: 'space-between' }}>
+        <Typography variant="h5">Player stats</Typography>
+        <Button size="small" variant="outlined" startIcon={<TuneIcon />} onClick={() => setPicking(true)}>
+          Columns
+        </Button>
+      </Stack>
+      {ratings.error && (on('rating') || on('form')) && <Alert severity="warning" sx={{ mb: 2 }}>{ratings.error}</Alert>}
       <TableContainer component={Paper} variant="outlined">
         <Table size="small">
           <TableHead>
             <TableRow>
               <TableCell>#</TableCell>
               <TableCell>Player</TableCell>
-              <TableCell align="right">Played</TableCell>
-              {COLUMNS.map((c) => (
-                <TableCell key={c.key} align="right" sortDirection={sortKey === c.key ? direction : false}>
-                  <TableSortLabel
-                    active={sortKey === c.key}
-                    direction={sortKey === c.key ? direction : 'desc'}
-                    onClick={() => sortBy(c.key)}
-                  >
-                    {c.label}
-                  </TableSortLabel>
+              {on('positions') && <TableCell>Pos</TableCell>}
+              {on('rating') && head('rating', 'Rating', 'Base from the admins plus form')}
+              {on('form') && head('form', 'Form', 'How results moved the rating lately')}
+              {on('last5') && (
+                <TableCell align="center" title="Last 5 games, newest on the right">
+                  Last 5
                 </TableCell>
-              ))}
-              <TableCell align="right" title="Man of the Match awards">
-                MOTM
-              </TableCell>
-              <TableCell align="center" title="Last 5 games, newest on the right">
-                Form
-              </TableCell>
+              )}
+              {on('record') && (
+                <>
+                  {head('played', 'Played')}
+                  {head('wins', 'W', 'Wins')}
+                  {head('losses', 'L', 'Losses')}
+                  {head('draws', 'D', 'Draws')}
+                </>
+              )}
+              {on('motm') && head('motm', 'MOTM', 'Man of the Match awards')}
             </TableRow>
           </TableHead>
           <TableBody>
-            {rows.map((u, i) => (
-              <TableRow key={u.id} selected={u.id === user?.id}>
-                <TableCell>{i + 1}</TableCell>
-                <TableCell>
-                  {u.name}
-                  {u.guest && <Chip size="small" variant="outlined" label="Guest" sx={{ ml: 1 }} />}
-                </TableCell>
-                <TableCell align="right">{u.wins + u.losses + u.draws}</TableCell>
-                <TableCell align="right">{u.wins}</TableCell>
-                <TableCell align="right">{u.losses}</TableCell>
-                <TableCell align="right">{u.draws}</TableCell>
-                <TableCell align="right">{motm.get(u.id) ?? 0}</TableCell>
-                <TableCell align="center" sx={{ whiteSpace: 'nowrap' }}>
-                  <FormGuide outcomes={form.get(u.id)} />
-                </TableCell>
-              </TableRow>
-            ))}
+            {rows.map((u, i) => {
+              const r = ratings.data?.[u.id];
+              return (
+                <TableRow key={u.id} selected={u.id === user?.id}>
+                  <TableCell>{i + 1}</TableCell>
+                  <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                    {u.name}
+                    {u.guest && <Chip size="small" variant="outlined" label="Guest" sx={{ ml: 1 }} />}
+                  </TableCell>
+                  {on('positions') && (
+                    <TableCell>
+                      <PositionBadges positions={u.positions} />
+                    </TableCell>
+                  )}
+                  {on('rating') && (
+                    <TableCell align="right" sx={{ fontWeight: 700 }} title={r?.base === null ? 'Not rated yet (counts as 6)' : undefined}>
+                      {r ? r.rating.toFixed(1) : '–'}
+                      {r?.base === null && (
+                        <Typography component="span" variant="caption" color="text.secondary">
+                          *
+                        </Typography>
+                      )}
+                    </TableCell>
+                  )}
+                  {on('form') && (
+                    <TableCell
+                      align="right"
+                      sx={{
+                        fontWeight: 600,
+                        whiteSpace: 'nowrap',
+                        color: !r || r.form === 0 ? 'text.secondary' : r.form > 0 ? 'success.main' : 'error.main',
+                      }}
+                    >
+                      {r ? signed(r.form) : '–'}
+                    </TableCell>
+                  )}
+                  {on('last5') && (
+                    <TableCell align="center" sx={{ whiteSpace: 'nowrap' }}>
+                      <FormGuide outcomes={form.get(u.id)} />
+                    </TableCell>
+                  )}
+                  {on('record') && (
+                    <>
+                      <TableCell align="right">{u.wins + u.losses + u.draws}</TableCell>
+                      <TableCell align="right">{u.wins}</TableCell>
+                      <TableCell align="right">{u.losses}</TableCell>
+                      <TableCell align="right">{u.draws}</TableCell>
+                    </>
+                  )}
+                  {on('motm') && <TableCell align="right">{motm.get(u.id) ?? 0}</TableCell>}
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </TableContainer>
+      {on('rating') && (
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+          * Not rated yet, counts as 6.
+        </Typography>
+      )}
+
+      {picking && user && (
+        <ColumnsSheet
+          initial={[...shown]}
+          defaults={defaults}
+          onClose={() => setPicking(false)}
+          onSave={async (columns) => setUser(await api.updateMe({ statsColumns: columns }))}
+        />
+      )}
     </>
   );
 }
+
+/** Bottom sheet with a switch per column. Saved to the account, so it's the same on every device. */
+function ColumnsSheet({
+  initial,
+  defaults,
+  onClose,
+  onSave,
+}: {
+  initial: StatsColumn[];
+  defaults: StatsColumn[];
+  onClose: () => void;
+  onSave: (columns: StatsColumn[]) => Promise<void>;
+}) {
+  const [picked, setPicked] = useState(new Set(initial));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const toggle = (c: StatsColumn) => {
+    const next = new Set(picked);
+    if (next.has(c)) next.delete(c);
+    else next.add(c);
+    setPicked(next);
+  };
+
+  const done = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      await onSave(OPTIONS.map((o) => o.key).filter((k) => picked.has(k)));
+      onClose();
+    } catch (err) {
+      setError(errorMessage(err));
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Drawer
+      anchor="bottom"
+      open
+      onClose={onClose}
+      slotProps={{ paper: { sx: { borderTopLeftRadius: 20, borderTopRightRadius: 20, maxWidth: 560, mx: 'auto' } } }}
+    >
+      <Box sx={{ p: 2, pb: 3 }}>
+        <Box sx={{ width: 36, height: 4, borderRadius: 2, bgcolor: 'divider', mx: 'auto', mb: 1.5 }} />
+        <Typography variant="h6">Columns</Typography>
+        <Typography variant="body2" color="text.secondary">
+          Pick what the table shows. Saved to your account.
+        </Typography>
+        <List dense>
+          <ListItem disableGutters>
+            <ListItemText primary="Name" secondary="Always shown" />
+            <Switch checked disabled />
+          </ListItem>
+          {OPTIONS.map((o) => (
+            <ListItem key={o.key} disableGutters>
+              <ListItemText primary={o.label} secondary={o.hint} />
+              <Switch checked={picked.has(o.key)} onChange={() => toggle(o.key)} slotProps={{ input: { 'aria-label': o.label } }} />
+            </ListItem>
+          ))}
+        </List>
+        {error && <Alert severity="error">{error}</Alert>}
+        <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
+          <Button fullWidth onClick={() => setPicked(new Set(defaults))} disabled={saving}>
+            Reset
+          </Button>
+          <Button fullWidth variant="contained" onClick={done} disabled={saving}>
+            Done
+          </Button>
+        </Stack>
+      </Box>
+    </Drawer>
+  );
+}
+
