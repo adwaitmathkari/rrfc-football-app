@@ -75,7 +75,8 @@ export function AutoTeamsInfoDialog({ onClose }: { onClose: () => void }) {
         </Typography>
         <Stack spacing={1.5}>
           <Point icon={<StarIcon fontSize="small" />} title="Ratings">
-            Each team's base ratings add up to about the same. Players not rated yet count as 6.
+            Each team's base ratings (the admins' rating, moved by results since) add up to about the same.
+            Players not rated yet count as 6.
           </Point>
           <Point icon={<SportsHandballIcon fontSize="small" />} title="Keepers">
             With two keepers in the squad, each team gets one.

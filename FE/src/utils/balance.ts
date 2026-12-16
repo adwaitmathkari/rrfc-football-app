@@ -3,7 +3,7 @@ import type { Position, PublicUser } from '../api/types';
 /** Players not rated by the admins yet count as this. */
 export const DEFAULT_RATING = 6;
 
-/** `rating` is the admins' base rating (3–10); form isn't used for teams yet. */
+/** `rating` is the base rating (3–10): the admins' rating moved by results since. Form isn't used for teams yet. */
 export type Player = Pick<PublicUser, 'id' | 'positions'> & { rating: number };
 
 const rating = (p: Player): number => p.rating;
