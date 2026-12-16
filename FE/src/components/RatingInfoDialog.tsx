@@ -1,4 +1,8 @@
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import BalanceIcon from '@mui/icons-material/Balance';
 import ShowChartIcon from '@mui/icons-material/ShowChart';
+import ShuffleIcon from '@mui/icons-material/Shuffle';
+import SportsHandballIcon from '@mui/icons-material/SportsHandball';
 import StarIcon from '@mui/icons-material/Star';
 import { Box, Button, Dialog, DialogActions, DialogContent, Stack, Typography } from '@mui/material';
 import type { ReactNode } from 'react';
@@ -39,7 +43,48 @@ export function RatingInfoDialog({ onClose }: { onClose: () => void }) {
         </Box>
 
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', textAlign: 'center', mt: 2 }}>
-          Ratings stay between 3 and 10. Form is shown, but not used to pick teams yet.
+          Ratings stay between 3 and 10. For now, suggested teams use the base only.
+        </Typography>
+      </DialogContent>
+      <DialogActions>
+        <Button variant="contained" fullWidth onClick={onClose}>
+          Got it
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+/** How "Suggest teams" works, from the ⓘ in the team picker. */
+export function AutoTeamsInfoDialog({ onClose }: { onClose: () => void }) {
+  return (
+    <Dialog open onClose={onClose} fullWidth maxWidth="xs">
+      <DialogContent>
+        <IconTile>
+          <AutoAwesomeIcon />
+        </IconTile>
+        <Typography variant="h6" sx={{ mt: 1.5 }}>
+          How teams are suggested
+        </Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 2 }}>
+          The app tries thousands of splits and keeps the fairest few.
+        </Typography>
+        <Stack spacing={1.5}>
+          <Point icon={<StarIcon fontSize="small" />} title="Ratings">
+            Each team's base ratings add up to about the same. Players not rated yet count as 6.
+          </Point>
+          <Point icon={<SportsHandballIcon fontSize="small" />} title="Keepers">
+            With two keepers in the squad, each team gets one.
+          </Point>
+          <Point icon={<BalanceIcon fontSize="small" />} title="Positions">
+            Main positions (defence, midfield, attack) are spread evenly.
+          </Point>
+          <Point icon={<ShuffleIcon fontSize="small" />} title="Shuffle">
+            Gives another split that's just as fair.
+          </Point>
+        </Stack>
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', textAlign: 'center', mt: 2 }}>
+          With an odd number, the bigger team gets a lower average. Form isn't used yet.
         </Typography>
       </DialogContent>
       <DialogActions>
