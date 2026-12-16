@@ -44,5 +44,5 @@ const loadPastGames = () => api.games('past');
 /** Worked out from past games: every player's last 5 results (W/D/L, oldest first) and Man of the Match awards. */
 export function usePastGameStats() {
   const { data } = useLoad(loadPastGames);
-  return useMemo(() => ({ form: recentForm(data ?? []), motm: motmCounts(data ?? []) }), [data]);
+  return useMemo(() => ({ games: data ?? [], form: recentForm(data ?? []), motm: motmCounts(data ?? []) }), [data]);
 }
