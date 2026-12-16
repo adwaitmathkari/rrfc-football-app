@@ -1,6 +1,7 @@
 import EditIcon from '@mui/icons-material/Edit';
 import GroupsIcon from '@mui/icons-material/Groups';
 import PlaceIcon from '@mui/icons-material/Place';
+import StadiumIcon from '@mui/icons-material/Stadium';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import {
   Box,
@@ -14,12 +15,13 @@ import {
   Typography,
   useMediaQuery,
 } from '@mui/material';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { DirectoryEntry, Game, PublicUser } from '../api/types';
 import { GAME_TILE } from '../theme';
 import { formatDate, type Team, teamsComplete } from '../utils/format';
 import { gameShareText, shareToWhatsApp } from '../utils/share';
 import { mapsLink } from '../utils/upi';
+import { LineupDialog } from './LineupDialog';
 import { MotmLine } from './MotmVoteCard';
 import { PositionDot } from './PositionBadges';
 import { RematchChip } from './RematchChip';
@@ -40,6 +42,7 @@ export function GameCard({ game, nameOf, userOf, turf, highlighted = false, onEd
   const ref = useRef<HTMLDivElement>(null);
   const teamsPicked = teamsComplete(game);
   const unassigned = game.players.filter((id) => !game.team1.includes(id) && !game.team2.includes(id));
+  const [lineup, setLineup] = useState(false);
 
   useEffect(() => {
     if (highlighted) ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -84,6 +87,7 @@ export function GameCard({ game, nameOf, userOf, turf, highlighted = false, onEd
                   shareToWhatsApp(gameShareText(game, nameOf, turf))
                 }
               />
+              {teamsPicked && <CardAction label="Lineup" icon={<StadiumIcon />} onClick={() => setLineup(true)} />}
               {onPickTeams && <CardAction label="Teams" icon={<GroupsIcon />} onClick={onPickTeams} />}
               {onEdit && <CardAction label="Edit" icon={<EditIcon />} onClick={onEdit} />}
             </Stack>
@@ -136,6 +140,7 @@ export function GameCard({ game, nameOf, userOf, turf, highlighted = false, onEd
           )}
         </Stack>
       </CardContent>
+      {lineup && <LineupDialog game={game} nameOf={nameOf} userOf={userOf} turf={turf} onClose={() => setLineup(false)} />}
     </Card>
   );
 }
