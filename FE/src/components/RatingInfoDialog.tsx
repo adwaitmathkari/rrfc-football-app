@@ -3,7 +3,7 @@ import StarIcon from '@mui/icons-material/Star';
 import { Box, Button, Dialog, DialogActions, DialogContent, Stack, Typography } from '@mui/material';
 import type { ReactNode } from 'react';
 
-/** How a rating is made: the admins' base plus form. Explains the logic, not one player's numbers. */
+/** How a rating is made: base (admins, then results) plus form. Explains the logic, not one player's numbers. */
 export function RatingInfoDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="xs">
@@ -25,17 +25,21 @@ export function RatingInfoDialog({ onClose }: { onClose: () => void }) {
 
         <Stack spacing={1.5}>
           <Point icon={<StarIcon fontSize="small" />} title="Base">
-            Set by 3 admins picked at random: the average of their ratings (whole numbers, 3 to 10).
+            Starts as the average of 3 random admins' ratings (whole numbers, 3 to 10). Then every result moves it:
+            about +0.15 for a win between even teams, more for a surprise. It keeps what it gains.
           </Point>
           <Point icon={<ShowChartIcon fontSize="small" />} title="Form">
-            Moves a little after every game, more for a surprise result. Older games fade, and it never goes past ±0.5.
+            Your recent streak, on top of the base. Older games fade, and it never goes past ±0.5.
           </Point>
         </Stack>
 
-        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 1, mt: 2 }}>
-          <Example value="+0.05" label="Win as favourites" good />
-          <Example value="+0.10" label="Win as underdogs" good />
-          <Example value="−0.10" label="Lose as favourites" />
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 2, mb: 0.5 }}>
+          One game, teams half a point apart:
+        </Typography>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 1 }}>
+          <Example value="+0.16" label="Win as favourites" good />
+          <Example value="+0.29" label="Win as underdogs" good />
+          <Example value="−0.29" label="Lose as favourites" />
         </Box>
 
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', textAlign: 'center', mt: 2 }}>

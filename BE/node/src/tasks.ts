@@ -113,11 +113,15 @@ async function monthlyCheck(users: User[], tasks: Task[]): Promise<void> {
   }
 }
 
-/** Closes a rate task: the average of the ratings given, or 6 (or the old base) if nobody rated. */
+/**
+ * Closes a rate task: the average of the ratings given. If nobody rated, a rated player keeps their base
+ * (with what results have added to it) and an unrated one gets 6.
+ */
 async function finishRate(task: Task, player: User | undefined): Promise<void> {
   if (!player) return;
   const ratings = task.answers.map((a) => a.rating);
-  const base = ratings.length > 0 ? ratings.reduce((s, r) => s + r, 0) / ratings.length : (player.baseRating ?? DEFAULT_RATING);
+  if (ratings.length === 0 && player.baseRating !== undefined) return;
+  const base = ratings.length > 0 ? ratings.reduce((s, r) => s + r, 0) / ratings.length : DEFAULT_RATING;
   await setBaseRating(player.id, Math.round(base * 100) / 100, task.answers.map(({ adminId, rating }) => ({ adminId, rating })));
 }
 
