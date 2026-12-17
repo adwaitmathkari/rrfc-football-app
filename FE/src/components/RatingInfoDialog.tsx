@@ -25,7 +25,7 @@ export function RatingInfoDialog({ onClose }: { onClose: () => void }) {
 
         <Stack spacing={1.5}>
           <Point icon={<StarIcon fontSize="small" />} title="Base">
-            Starts as the average of 3 random admins' ratings (whole numbers, 3 to 10). Then every result moves it:
+            Starts as the average of 3 random admins' ratings (whole numbers, 3 to 8). Then every result moves it:
             about +0.15 for a win between even teams, more for a surprise. It keeps what it gains.
           </Point>
           <Point icon={<ShowChartIcon fontSize="small" />} title="Form">
@@ -43,7 +43,7 @@ export function RatingInfoDialog({ onClose }: { onClose: () => void }) {
         </Box>
 
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', textAlign: 'center', mt: 2 }}>
-          Ratings stay between 3 and 10. Form is shown, but not used to pick teams yet.
+          Results can take a rating anywhere from 1 to 10. Form is shown, but not used to pick teams yet.
         </Typography>
       </DialogContent>
       <DialogActions>
