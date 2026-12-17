@@ -85,7 +85,10 @@ async function launchRatings(users: User[], tasks: Task[]): Promise<void> {
   const admins = users.filter(isAdmin);
   const open = new Set(tasks.filter((t) => t.status === 'open' && t.type === 'rate').map((t) => t.playerId));
   const load = new Map(admins.map((a) => [a.id, 0]));
-  for (const player of shuffle(users.filter((u) => isPlayer(u) && u.baseRating === undefined && !open.has(u.id)))) {
+  // Admins being rated first: they can't rate themselves, so they have the fewest choices of raters
+  const toRate = shuffle(users.filter((u) => isPlayer(u) && u.baseRating === undefined && !open.has(u.id)));
+  toRate.sort((a, b) => Number(isAdmin(b)) - Number(isAdmin(a)));
+  for (const player of toRate) {
     // Least-loaded admins first, ties broken at random
     const assignees = shuffle(admins.filter((a) => a.id !== player.id))
       .sort((a, b) => (load.get(a.id) ?? 0) - (load.get(b.id) ?? 0))
