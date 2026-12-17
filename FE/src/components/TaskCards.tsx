@@ -25,7 +25,7 @@ import { FormGuide } from './FormGuide';
 import { PositionBadges } from './PositionBadges';
 import { IconTile, Point } from './RatingInfoDialog';
 
-const RATINGS = [3, 4, 5, 6, 7, 8, 9, 10];
+const RATINGS = [3, 4, 5, 6, 7, 8];
 
 const REASON: Record<PlayerTask['reason'], string> = {
   launch: 'Rate player',
@@ -41,7 +41,7 @@ function daysLeft(dueAt: string): string {
 
 const signed = (n: number) => (n > 0 ? `+${n.toFixed(2)}` : n < 0 ? `−${Math.abs(n).toFixed(2)}` : '± 0');
 
-/** One player to rate (or a rating check), with whole-number buttons from 3 to 10. */
+/** One player to rate (or a rating check), with whole-number buttons from 3 to 8. */
 export function PlayerTaskCard({ task, onDone }: { task: PlayerTask; onDone: () => void }) {
   const p = task.player;
   const check = task.type === 'check';
@@ -208,7 +208,7 @@ export function RatingPanelIntro({ count, onClose }: { count: number; onClose: (
           <Point icon={<ShuffleIcon fontSize="small" />} title="3 admins per player">
             Picked at random. The rating is the average of the three. Nobody rates themselves.
           </Point>
-          <Point icon={<GroupsIcon fontSize="small" />} title="Whole numbers, 3 to 10">
+          <Point icon={<GroupsIcon fontSize="small" />} title="Whole numbers, 3 to 8">
             6 is an average player in our group. Skip anyone you don't know; another admin gets asked.
           </Point>
           <Point icon={<TimerIcon fontSize="small" />} title="7 days">
