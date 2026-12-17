@@ -37,7 +37,7 @@ export interface User {
   losses: number;
   draws: number;
   mustChangePassword: boolean;
-  /** Base rating (3–10) from the admins' ratings: the unrounded average. Absent until rated. */
+  /** Base rating (1–10): starts as the admins' ratings (3–8): the unrounded average. Absent until rated. */
   baseRating?: number;
   /** Who gave the base rating and what, for admins to see */
   ratingVotes?: RatingVote[];

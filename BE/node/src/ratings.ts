@@ -2,13 +2,13 @@ import { type Game, hasScore } from './repositories/games.js';
 import type { User } from './repositories/users.js';
 import { gameStartsAt } from './time.js';
 
-/** Every rating stays between these. */
-export const MIN_RATING = 3;
+/** Every rating stays between these. (Admins give 3 to 8; results can take it further.) */
+export const MIN_RATING = 1;
 export const MAX_RATING = 10;
 /** Players without a base rating yet count as this. */
 export const DEFAULT_RATING = 6;
 /**
- * How far a result moves the base. It doesn't fade and has no limit (other than 3 to 10), so a player
+ * How far a result moves the base. It doesn't fade and has no limit (other than 1 to 10), so a player
  * who keeps beating the odds climbs: +0.15 for a win between even teams, less as their team becomes the
  * favourite. Ten wins in a row add about 0.9 to the base (about 1.1 to the rating, with form).
  */
@@ -27,7 +27,7 @@ export interface PlayerRating {
   /** How much results have moved the base since the admins last rated (0 if not rated) */
   fromResults: number;
   form: number;
-  /** base (or 6) + form, between 3 and 10 */
+  /** base (or 6) + form, between 1 and 10 */
   rating: number;
   /** Results of their last 5 games, oldest first */
   last5: ('W' | 'D' | 'L')[];
