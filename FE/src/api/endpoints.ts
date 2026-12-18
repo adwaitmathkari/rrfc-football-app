@@ -12,6 +12,7 @@ import type {
   GameInput,
   Poll,
   Ratings,
+  StatsColumn,
   Tasks,
   Position,
   PublicUser,
@@ -27,7 +28,7 @@ export const api = {
   login: (email: string, password: string) => request<Session>('POST', '/api/auth/login', { email, password }),
   logout: () => request<void>('POST', '/api/auth/logout'),
 
-  updateMe: (changes: { name?: string; positions?: Position[] }) => request<User>('PATCH', '/api/users/me', changes),
+  updateMe: (changes: { name?: string; positions?: Position[]; statsColumns?: StatsColumn[] }) => request<User>('PATCH', '/api/users/me', changes),
   changePassword: (currentPassword: string, newPassword: string) =>
     request<void>('POST', '/api/users/me/password', { currentPassword, newPassword }),
   myGames: () => request<Game[]>('GET', '/api/users/me/games'),

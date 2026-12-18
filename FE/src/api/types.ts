@@ -1,6 +1,8 @@
 export type Role = 'user' | 'admin' | 'superadmin';
 export type UserStatus = 'active' | 'inactive' | 'deleted';
 export type Position = 'GK' | 'DEF' | 'MID' | 'ATT';
+/** Optional Stats table columns */
+export type StatsColumn = 'positions' | 'rating' | 'form' | 'last5' | 'record' | 'motm';
 
 /** A football club someone follows (ESPN team ID) */
 export interface FavouriteClub {
@@ -21,6 +23,8 @@ export interface User {
   guest: boolean;
   /** Positions the player plays, most preferred first */
   positions: Position[];
+  /** Stats columns this user switched on; null = the defaults for their role */
+  statsColumns: StatsColumn[] | null;
   /** Football clubs whose fixtures the user follows */
   clubs: FavouriteClub[];
   wins: number;
