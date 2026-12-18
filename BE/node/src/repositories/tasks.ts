@@ -2,7 +2,7 @@ import { GetCommand, PutCommand } from '@aws-sdk/lib-dynamodb';
 import { db, scanAll, tables } from '../db.js';
 
 /**
- * - rate: 3 random admins give a player a base rating (new player, back after 6+ months, or at launch)
+ * - rate: all admins (except the player) give a player a base rating (new player, back after 6+ months, or at launch)
  * - check: once a month, a rating below 4 asks one admin whether to change the base rating
  */
 export type TaskType = 'rate' | 'check';
@@ -27,6 +27,8 @@ export interface Task {
   createdAt: string;
   dueAt: string;
   closedAt?: string;
+  /** The super admin who closed it without waiting for everyone */
+  closedBy?: string;
   /** Bumped on every write, so two admins answering at once can't overwrite each other */
   version: number;
 }

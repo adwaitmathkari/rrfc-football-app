@@ -13,6 +13,7 @@ import { MatchRow } from '../components/MatchRow';
 import { MotmVoteCard } from '../components/MotmVoteCard';
 import { PollCard } from '../components/PollCard';
 import { PlayerTaskCard, RatingPanelIntro, TasksEmpty, TurfTaskCard } from '../components/TaskCards';
+import { WaitingTasksCard } from '../components/WaitingTasksCard';
 import { useAuth } from '../context/AuthContext';
 import { useLoad, useUsers } from '../hooks/useLoad';
 import { gameStartsAt } from '../utils/format';
@@ -208,6 +209,7 @@ export function HomePage() {
               onSkip={() => void api.skipTask(t.id).then(reloadTasks, reloadTasks)}
             />
           ))}
+          {tasks.data && tasks.data.waiting.length > 0 && <WaitingTasksCard tasks={tasks.data.waiting} onDone={reloadTasks} />}
         </Section>
       )}
 
