@@ -1,4 +1,5 @@
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import ReplayIcon from '@mui/icons-material/Replay';
 import ShuffleIcon from '@mui/icons-material/Shuffle';
 import {
@@ -9,6 +10,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  IconButton,
   MenuItem,
   Paper,
   Select,
@@ -22,10 +24,12 @@ import {
 import { useMemo, useState } from 'react';
 import { api } from '../api/endpoints';
 import type { Game, Position, PublicUser } from '../api/types';
-import { blueShare, placeNewcomers, type Player, suggestTeams } from '../utils/balance';
+import { useLoad } from '../hooks/useLoad';
+import { averageRating, DEFAULT_RATING, placeNewcomers, type Player, suggestTeams } from '../utils/balance';
 import { errorMessage, formatDate, type Outcome, type Team, teamsComplete } from '../utils/format';
 import { DEFAULT_CAP, findRematch, MAX_CAP, type Rematch } from '../utils/rematch';
 import { FormGuide } from './FormGuide';
+import { AutoTeamsInfoDialog } from './RatingInfoDialog';
 import { WHITE_TEAM_SX } from './TeamChip';
 import { POSITION_ORDER, PositionBadges, PositionDot } from './PositionBadges';
 
@@ -64,6 +68,10 @@ export function TeamPickerDialog({ game, userOf, form, past, rematchCap, onSetti
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [suggested, setSuggested] = useState(false);
+  const [info, setInfo] = useState(false);
+  // Base ratings from the admins; anyone not rated yet (or if they can't load) counts as 6
+  const ratings = useLoad(api.ratings);
+  const baseOf = (id: string) => ratings.data?.[id]?.base ?? DEFAULT_RATING;
   const [rematchUsed, setRematchUsed] = useState(false);
   // Group setting; the page loads it, and a change here saves it for everyone
   const [capChoice, setCap] = useState<number | null>(null);
@@ -95,8 +103,9 @@ export function TeamPickerDialog({ game, userOf, form, past, rematchCap, onSetti
   const complete = teamsComplete({ players: squad, team1, team2 });
   // Players the app can't look up still get a team, counted as average
   const asPlayers = (ids: string[]): Player[] =>
-    ids.map((id) => userOf(id) ?? { id, positions: [], wins: 0, losses: 0, draws: 0 });
-  const share = blueShare(asPlayers(team1), asPlayers(team2));
+    ids.map((id) => ({ id, positions: userOf(id)?.positions ?? [], rating: baseOf(id) }));
+  const blueAvg = averageRating(asPlayers(team1));
+  const whiteAvg = averageRating(asPlayers(team2));
 
   const setTeams = ({ blue, white }: { blue: string[]; white: string[] }) => {
     const next: Record<string, Choice> = {};
@@ -163,12 +172,16 @@ export function TeamPickerDialog({ game, userOf, form, past, rematchCap, onSetti
               {unassigned > 0 ? `${unassigned} not on a team yet` : 'Everyone is on a team ✓'}
             </Typography>
             {team1.length > 0 && team2.length > 0 && (
-              <Typography variant="caption" color="text.secondary" title="Based on each player's win rate">
-                Strength: Blue {Math.round(share * 100)}% · White {100 - Math.round(share * 100)}%
+              <Typography variant="caption" color="text.secondary" title="Average base rating">
+                Avg rating: Blue {blueAvg.toFixed(1)} · White {whiteAvg.toFixed(1)}
               </Typography>
             )}
           </Box>
           {!game.score && squad.length >= 2 && (
+            <Stack direction="row" sx={{ alignItems: 'center', flexShrink: 0 }}>
+            <IconButton size="small" onClick={() => setInfo(true)} aria-label="How teams are suggested">
+              <InfoOutlinedIcon fontSize="small" />
+            </IconButton>
             <Button
               size="small"
               variant={suggested ? 'outlined' : 'contained'}
@@ -179,7 +192,9 @@ export function TeamPickerDialog({ game, userOf, form, past, rematchCap, onSetti
             >
               {suggested ? 'Shuffle' : 'Suggest teams'}
             </Button>
+            </Stack>
           )}
+          {info && <AutoTeamsInfoDialog onClose={() => setInfo(false)} />}
         </Stack>
       </Box>
       <DialogContent sx={{ pt: 1.5 }}>
@@ -197,6 +212,14 @@ export function TeamPickerDialog({ game, userOf, form, past, rematchCap, onSetti
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                   <Typography noWrap>{user?.name ?? 'Unknown player'}</Typography>
                   <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                    <Typography
+                      variant="caption"
+                      sx={{ fontWeight: 700, minWidth: 22 }}
+                      color={ratings.data?.[id]?.base == null ? 'text.secondary' : 'text.primary'}
+                      title={ratings.data?.[id]?.base == null ? 'Not rated yet, counts as 6' : 'Base rating'}
+                    >
+                      {+baseOf(id).toFixed(1)}
+                    </Typography>
                     <PositionBadges positions={user?.positions ?? []} />
                     <FormGuide outcomes={form.get(id)} size={14} />
                   </Stack>

@@ -1,12 +1,12 @@
 import type { Position, PublicUser } from '../api/types';
 
-export type Player = Pick<PublicUser, 'id' | 'positions' | 'wins' | 'losses' | 'draws'>;
+/** Players not rated by the admins yet count as this. */
+export const DEFAULT_RATING = 6;
 
-/**
- * How strong a player looks, 0–1: their win rate (a draw counts half), pulled towards 0.5 when
- * they've played few games, so new players and guests count as average rather than as 0% or 100%.
- */
-const rating = (p: Player): number => (p.wins + 0.5 * p.draws + 1) / (p.wins + p.losses + p.draws + 2);
+/** `rating` is the base rating (1–10): the admins' rating moved by results since. Form isn't used for teams yet. */
+export type Player = Pick<PublicUser, 'id' | 'positions'> & { rating: number };
+
+const rating = (p: Player): number => p.rating;
 
 /**
  * A team's combined rating. Totals, not averages, on purpose: with an odd squad the extra player
@@ -14,24 +14,25 @@ const rating = (p: Player): number => (p.wins + 0.5 * p.draws + 1) / (p.wins + p
  */
 const strength = (team: Player[]): number => team.reduce((s, p) => s + rating(p), 0);
 
-/** Blue's share of the two teams' combined strength, e.g. 0.52. 0.5 when either side is empty. */
-export function blueShare(blue: Player[], white: Player[]): number {
-  const b = strength(blue);
-  const w = strength(white);
-  return b > 0 && w > 0 ? b / (b + w) : 0.5;
-}
+/** A team's average rating, e.g. 6.4 (0 for an empty team). */
+export const averageRating = (team: Player[]): number => (team.length > 0 ? strength(team) / team.length : 0);
 
 const TRIES = 3000;
 const SHORTLIST = 6;
 const POSITIONS: Position[] = ['GK', 'DEF', 'MID', 'ATT'];
 
-/** Lower is fairer: strength gap, plus uneven main positions, plus a big penalty for a team with no keeper when there are two. */
+/** One player's main position out of balance costs about as much as this many rating points. */
+const POSITION_WEIGHT = 0.3;
+/** Splits within this much of the fairest count as fair too, so Shuffle has options. */
+const FAIR_MARGIN = 0.3;
+
+/** Lower is fairer: rating gap, plus uneven main positions, plus a big penalty for a team with no keeper when there are two. */
 function unfairness(blue: Player[], white: Player[]): number {
   let score = Math.abs(strength(blue) - strength(white));
   for (const pos of POSITIONS) {
     const b = blue.filter((p) => p.positions[0] === pos).length;
     const w = white.filter((p) => p.positions[0] === pos).length;
-    score += Math.abs(b - w) * 0.15;
+    score += Math.abs(b - w) * POSITION_WEIGHT;
     if (pos === 'GK' && b + w >= 2 && (b === 0 || w === 0)) score += 5;
   }
   return score;
@@ -87,7 +88,7 @@ export function suggestTeams(
     if (best.length > SHORTLIST) best.pop();
   }
   // Only options nearly as fair as the best one; skip the teams already on screen if possible
-  const fair = best.filter((b) => b.score <= best[0].score + 0.15);
+  const fair = best.filter((b) => b.score <= best[0].score + FAIR_MARGIN);
   const fresh = fair.filter((b) => b.key !== currentKey);
   const pool = fresh.length > 0 ? fresh : fair;
   const pick = pool[Math.floor(random() * pool.length)] ?? { blue: [], white: [] };
