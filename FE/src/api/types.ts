@@ -245,3 +245,53 @@ export interface ClubFeed {
   /** Clubs whose fixtures couldn't be loaded right now */
   unavailable: string[];
 }
+
+/**
+ * A player's rating: base plus form. The base is the admins' rating plus what results have added since
+ * (null until rated, then 6 is used).
+ */
+export interface PlayerRating {
+  base: number | null;
+  /** How much results have moved the base since the admins last rated */
+  fromResults: number;
+  form: number;
+  rating: number;
+  /** Admins only: who gave the base rating */
+  ratedBy?: { name: string; rating: number }[];
+}
+export type Ratings = Record<string, PlayerRating>;
+
+export type TaskReason = 'launch' | 'new' | 'returning' | 'low';
+
+export interface PlayerTask {
+  id: string;
+  type: 'rate' | 'check';
+  reason: TaskReason;
+  dueAt: string;
+  player: {
+    id: string;
+    name: string;
+    guest: boolean;
+    positions: Position[];
+    games: number;
+    last5: ('W' | 'D' | 'L')[];
+    base: number | null;
+    fromResults: number;
+    form: number;
+    rating: number | null;
+  };
+  asked: { name: string; rating: number | null }[];
+}
+
+export interface TurfTask {
+  id: string;
+  type: 'turf';
+  turfId: string;
+  name: string;
+  missing: string[];
+}
+
+export interface Tasks {
+  players: PlayerTask[];
+  turfs: TurfTask[];
+}

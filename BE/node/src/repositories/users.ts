@@ -37,8 +37,58 @@ export interface User {
   losses: number;
   draws: number;
   mustChangePassword: boolean;
+  /** Base rating (1–10): starts as the admins' ratings (3–8): the unrounded average. Absent until rated. */
+  baseRating?: number;
+  /** Who gave the base rating and what, for admins to see */
+  ratingVotes?: RatingVote[];
+  ratedAt?: string;
+  /** "Keep as is" on a rating check: no new check while the rating stays at or above this */
+  ratingKeptAt?: number;
+  /** Task keys this admin skipped (turf details), so they stop showing for them */
+  skippedTasks?: string[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface RatingVote {
+  adminId: string;
+  rating: number;
+}
+
+export async function setBaseRating(id: string, baseRating: number, votes: RatingVote[]): Promise<void> {
+  await db.send(
+    new UpdateCommand({
+      TableName: tables.users,
+      Key: { id },
+      UpdateExpression: 'SET baseRating = :base, ratingVotes = :votes, ratedAt = :now, updatedAt = :now REMOVE ratingKeptAt',
+      ConditionExpression: 'attribute_exists(id)',
+      ExpressionAttributeValues: { ':base': baseRating, ':votes': votes, ':now': nowIso() },
+    }),
+  );
+}
+
+export async function setRatingKept(id: string, rating: number): Promise<void> {
+  await db.send(
+    new UpdateCommand({
+      TableName: tables.users,
+      Key: { id },
+      UpdateExpression: 'SET ratingKeptAt = :r, updatedAt = :now',
+      ConditionExpression: 'attribute_exists(id)',
+      ExpressionAttributeValues: { ':r': rating, ':now': nowIso() },
+    }),
+  );
+}
+
+export async function addSkippedTask(id: string, key: string): Promise<void> {
+  await db.send(
+    new UpdateCommand({
+      TableName: tables.users,
+      Key: { id },
+      UpdateExpression: 'SET skippedTasks = list_append(if_not_exists(skippedTasks, :empty), :key)',
+      ConditionExpression: 'attribute_exists(id)',
+      ExpressionAttributeValues: { ':empty': [], ':key': [key] },
+    }),
+  );
 }
 
 export async function findUserById(id: string): Promise<User | undefined> {

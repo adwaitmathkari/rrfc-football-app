@@ -17,6 +17,7 @@ import {
 import { nowIso } from '../time.js';
 import { createGuestSchema, updatePositionsSchema, updateRoleSchema } from '../validation.js';
 import { BCRYPT_ROUNDS } from './auth.js';
+import { requestRatingQuietly } from '../tasks.js';
 
 export const adminRouter = Router();
 adminRouter.param('id', checkIdParam);
@@ -49,6 +50,7 @@ adminRouter.post('/guests', async (req, res) => {
     updatedAt: now,
   };
   await createUser(guest);
+  await requestRatingQuietly(guest.id, 'new');
   res.status(201).json(toSelfDto(guest));
 });
 

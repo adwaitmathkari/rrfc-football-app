@@ -5,6 +5,7 @@ import { rateLimit } from 'express-rate-limit';
 import { REFRESH_COOKIE, clearSession, sendSession, verifyToken } from '../auth/tokens.js';
 import { HttpError } from '../errors.js';
 import { type User, createUser, findUserByEmail, findUserById, phoneExists } from '../repositories/users.js';
+import { requestRatingQuietly } from '../tasks.js';
 import { nowIso } from '../time.js';
 import { loginSchema, registerSchema } from '../validation.js';
 
@@ -44,6 +45,7 @@ authRouter.post('/register', authLimiter, async (req, res) => {
     updatedAt: now,
   };
   await createUser(user);
+  await requestRatingQuietly(user.id, 'new');
   sendSession(res, user, 201);
 });
 

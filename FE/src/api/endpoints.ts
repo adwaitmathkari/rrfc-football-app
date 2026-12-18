@@ -11,6 +11,8 @@ import type {
   GroupSettings,
   GameInput,
   Poll,
+  Ratings,
+  Tasks,
   Position,
   PublicUser,
   RegisterInput,
@@ -58,6 +60,12 @@ export const api = {
   clubFeed: (scope: 'mine' | 'group') => request<ClubFeed>('GET', `/api/clubs/feed?scope=${scope}`),
 
   directory: () => request<Directory>('GET', '/api/directory'),
+
+  ratings: () => request<Ratings>('GET', '/api/ratings'),
+  tasks: () => request<Tasks>('GET', '/api/tasks'),
+  rateTask: (taskId: string, rating: number) => request<void>('POST', `/api/tasks/${id(taskId)}/rate`, { rating }),
+  skipTask: (taskId: string) => request<void>('POST', `/api/tasks/${id(taskId)}/skip`),
+  keepTask: (taskId: string) => request<void>('POST', `/api/tasks/${id(taskId)}/keep`),
   createEntry: (input: DirectoryInput) => request<DirectoryEntry>('POST', '/api/directory', input),
   updateEntry: (entryId: string, input: DirectoryInput) =>
     request<DirectoryEntry>('PUT', `/api/directory/${id(entryId)}`, input),

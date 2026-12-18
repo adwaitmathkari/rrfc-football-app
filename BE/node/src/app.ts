@@ -12,6 +12,7 @@ import { directoryRouter } from './routes/directory.js';
 import { gamesRouter } from './routes/games.js';
 import { pollsRouter } from './routes/polls.js';
 import { settingsRouter } from './routes/settings.js';
+import { ratingsRouter, tasksRouter } from './routes/tasks.js';
 import { usersRouter } from './routes/users.js';
 
 export const app = express();
@@ -34,6 +35,8 @@ app.use('/api/games', requireAuth, gamesRouter);
 app.use('/api/directory', requireAuth, directoryRouter);
 app.use('/api/clubs', requireAuth, clubsRouter);
 app.use('/api/settings', requireAuth, settingsRouter);
+app.use('/api/tasks', requireAuth, tasksRouter);
+app.use('/api/ratings', requireAuth, ratingsRouter);
 
 app.use((_req, res) => {
   res.status(404).json({ error: 'Not found' });

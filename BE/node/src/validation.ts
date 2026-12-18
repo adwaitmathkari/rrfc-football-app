@@ -171,3 +171,6 @@ export const gameSchema = z
   );
 
 export type GameInput = z.infer<typeof gameSchema>;
+
+/** Admins give whole-number ratings from 3 to 8; results can move a rating anywhere from 1 to 10. */
+export const taskRatingSchema = z.object({ rating: z.number().int().min(3).max(8) });

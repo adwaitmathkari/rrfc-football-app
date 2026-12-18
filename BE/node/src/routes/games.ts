@@ -19,6 +19,7 @@ import {
 import { type User, findUsersByIds } from '../repositories/users.js';
 import { gameEndsAt, gameStartsAt, nowIso } from '../time.js';
 import { type GameInput, gameSchema, motmVoteSchema } from '../validation.js';
+import { checkReturning } from '../tasks.js';
 
 export const gamesRouter = Router();
 gamesRouter.param('id', checkIdParam);
@@ -145,6 +146,7 @@ gamesRouter.post('/', requireAdmin, async (req, res) => {
   const input = gameSchema.parse(req.body);
   const { game, squad } = await buildGame(input, { id: randomUUID(), createdBy: currentUser(req).userId, createdAt: nowIso() });
   await saveGameWithStats(game).catch(rethrowConflict);
+  await checkReturning(game.players, game.date, game.id);
   res.status(201).json(withMotm(game, await syncMotm(game, squad, undefined), currentUser(req).userId));
 });
 
@@ -162,6 +164,7 @@ gamesRouter.put('/:id', requireAdmin, async (req, res) => {
     createdAt: previous.createdAt,
   }, previous);
   await saveGameWithStats(game, previous).catch(rethrowConflict);
+  await checkReturning(game.players.filter((id) => !previous.players.includes(id)), game.date, game.id);
   res.json(withMotm(game, await syncMotm(game, squad, existing, previous), currentUser(req).userId));
 });
 

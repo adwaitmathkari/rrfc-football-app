@@ -53,4 +53,8 @@ create_table "${PREFIX}settings" \
   --attribute-definitions AttributeName=id,AttributeType=S \
   --key-schema AttributeName=id,KeyType=HASH
 
+create_table "${PREFIX}tasks" \
+  --attribute-definitions AttributeName=id,AttributeType=S \
+  --key-schema AttributeName=id,KeyType=HASH
+
 echo "DynamoDB tables ready"
