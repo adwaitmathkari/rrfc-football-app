@@ -26,6 +26,7 @@ import { api } from '../api/endpoints';
 import type { PublicUser, StatsColumn } from '../api/types';
 import { FormGuide } from '../components/FormGuide';
 import { PositionBadges } from '../components/PositionBadges';
+import { TeammatesRivals } from '../components/TeammatesRivals';
 import { useAuth } from '../context/AuthContext';
 import { useLoad, usePastGameStats, useUsers } from '../hooks/useLoad';
 import { errorMessage } from '../utils/format';
@@ -63,7 +64,7 @@ const signed = (n: number) => (n > 0 ? `+${n.toFixed(2)}` : n < 0 ? `−${Math.a
 export function StatsPage() {
   const { user, setUser } = useAuth();
   const { users, error, loading } = useUsers();
-  const { form, motm } = usePastGameStats();
+  const { games, form, motm } = usePastGameStats();
   const ratings = useLoad(api.ratings);
   const [sortKey, setSortKey] = useState<SortKey>('wins');
   const [direction, setDirection] = useState<'asc' | 'desc'>('desc');
@@ -213,6 +214,8 @@ export function StatsPage() {
           * Not rated yet, counts as 6.
         </Typography>
       )}
+
+      <TeammatesRivals users={users} games={games} defaultId={user?.id} />
 
       {picking && user && (
         <ColumnsSheet
