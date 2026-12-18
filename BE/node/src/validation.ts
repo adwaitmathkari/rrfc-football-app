@@ -31,9 +31,23 @@ const positionsSchema = z
   .max(POSITIONS.length)
   .refine((p) => new Set(p).size === p.length, 'must not repeat a position');
 
+/** Optional columns on the Stats table; the order on screen is fixed. */
+export const STATS_COLUMNS = ['positions', 'rating', 'form', 'last5', 'record', 'motm'] as const;
+
 export const updateProfileSchema = z
-  .object({ name: nameSchema.optional(), positions: positionsSchema.optional() })
-  .refine((p) => p.name !== undefined || p.positions !== undefined, 'name or positions is required');
+  .object({
+    name: nameSchema.optional(),
+    positions: positionsSchema.optional(),
+    statsColumns: z
+      .array(z.enum(STATS_COLUMNS))
+      .max(STATS_COLUMNS.length)
+      .refine((c) => new Set(c).size === c.length, 'a column can only be listed once')
+      .optional(),
+  })
+  .refine(
+    (p) => p.name !== undefined || p.positions !== undefined || p.statsColumns !== undefined,
+    'name, positions or statsColumns is required',
+  );
 
 export const MAX_CLUBS = 5;
 export const clubIdsSchema = z.object({

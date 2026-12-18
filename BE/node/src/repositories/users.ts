@@ -44,6 +44,8 @@ export interface User {
   ratedAt?: string;
   /** "Keep as is" on a rating check: no new check while the rating stays at or above this */
   ratingKeptAt?: number;
+  /** Stats table columns this user switched on; absent = the defaults for their role */
+  statsColumns?: string[];
   /** Task keys this admin skipped (turf details), so they stop showing for them */
   skippedTasks?: string[];
   createdAt: string;
@@ -145,7 +147,10 @@ export async function createUser(user: User): Promise<void> {
   );
 }
 
-export async function updateProfile(id: string, changes: { name?: string; positions?: Position[] }): Promise<User> {
+export async function updateProfile(
+  id: string,
+  changes: { name?: string; positions?: Position[]; statsColumns?: string[] },
+): Promise<User> {
   const sets = ['updatedAt = :now'];
   const names: Record<string, string> = {};
   const values: Record<string, unknown> = { ':now': nowIso() };
@@ -157,6 +162,10 @@ export async function updateProfile(id: string, changes: { name?: string; positi
   if (changes.positions !== undefined) {
     sets.push('positions = :positions');
     values[':positions'] = changes.positions;
+  }
+  if (changes.statsColumns !== undefined) {
+    sets.push('statsColumns = :columns');
+    values[':columns'] = changes.statsColumns;
   }
   const res = await db.send(
     new UpdateCommand({
@@ -237,6 +246,7 @@ export const toSelfDto = (u: User) => ({
   guest: u.guest ?? false,
   positions: u.positions ?? [],
   clubs: u.clubs ?? [],
+  statsColumns: u.statsColumns ?? null,
   wins: u.wins,
   losses: u.losses,
   draws: u.draws,
