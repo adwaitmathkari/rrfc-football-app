@@ -295,7 +295,18 @@ export interface TurfTask {
   missing: string[];
 }
 
+/** A player still collecting ratings, for the super admin to close early. */
+export interface WaitingTask {
+  id: string;
+  name: string;
+  rated: number;
+  asked: number;
+  dueAt: string;
+}
+
 export interface Tasks {
   players: PlayerTask[];
   turfs: TurfTask[];
+  /** Empty unless you're the super admin */
+  waiting: WaitingTask[];
 }

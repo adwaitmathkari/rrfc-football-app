@@ -211,8 +211,8 @@ export function RatingPanelIntro({ count, onClose }: { count: number; onClose: (
             6 is an average player in our group. Skip anyone you don't know; the other admins decide.
           </Point>
           <Point icon={<TimerIcon fontSize="small" />} title="7 days">
-            The rating is set once every admin has answered or skipped. After 7 days, whoever answered decides; if
-            nobody did, the player starts at 6.
+            The rating is set once every admin has answered or skipped, or the super admin closes it. After 7 days,
+            whoever answered decides; if nobody did, the player starts at 6.
           </Point>
         </Stack>
       </DialogContent>

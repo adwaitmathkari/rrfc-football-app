@@ -126,7 +126,7 @@ async function act(taskId: string, change: (task: Task, admins: User[], users: U
     const [task, users] = await Promise.all([findTask(taskId), listUsers()]);
     if (!task || task.status !== 'open') throw new HttpError(404, 'This task is already done');
     let next = change(task, users.filter(isAdmin), users);
-    if (next.type === 'rate') next = withCurrentAdmins(next, users.filter(isAdmin));
+    if (next.type === 'rate' && !next.closedBy) next = withCurrentAdmins(next, users.filter(isAdmin));
     const done = next.assignees.length === 0 || Date.now() > new Date(next.dueAt).getTime();
     if (done) next = { ...next, status: 'done', closedAt: nowIso() };
     if (!(await saveTask(next, task.version))) {
@@ -187,6 +187,36 @@ export const keepTask = (taskId: string, adminId: string) =>
       if (rating !== undefined) await setRatingKept(task.playerId, rating);
     },
   );
+
+/** Super admin: ends a rate task now, without waiting for everyone. Needs at least one rating to go on. */
+export const closeTask = (taskId: string, superAdminId: string) =>
+  act(taskId, (task) => {
+    if (task.type !== 'rate') throw new HttpError(400, 'Only a rating task can be closed early');
+    if (task.answers.length === 0) throw new HttpError(400, 'Nobody has rated this player yet');
+    return { ...task, assignees: [], closedBy: superAdminId };
+  });
+
+/** Super admin: closes every open rate task that has a rating; the ones without stay open. */
+export async function closeAllTasks(superAdminId: string): Promise<{ closed: number; leftOpen: number }> {
+  const [users, tasks] = await Promise.all([listUsers(), listTasks()]);
+  const open = openRateTasks(tasks, users);
+  let closed = 0;
+  for (const task of open.filter((t) => t.answers.length > 0)) {
+    try {
+      await closeTask(task.id, superAdminId);
+      closed++;
+    } catch (err) {
+      if (!(err instanceof HttpError && err.status === 404)) throw err; // 404: finished by itself meanwhile
+    }
+  }
+  return { closed, leftOpen: open.filter((t) => t.answers.length === 0).length };
+}
+
+/** Rate tasks still collecting ratings, leaving out players removed since. */
+export const openRateTasks = (tasks: Task[], users: User[]): Task[] => {
+  const players = new Set(users.filter(isPlayer).map((u) => u.id));
+  return tasks.filter((t) => t.status === 'open' && t.type === 'rate' && players.has(t.playerId));
+};
 
 /** Closes tasks past their 7 days, with whatever answers came in. */
 async function closeOverdue(tasks: Task[], users: User[]): Promise<void> {

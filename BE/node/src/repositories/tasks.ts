@@ -27,6 +27,8 @@ export interface Task {
   createdAt: string;
   dueAt: string;
   closedAt?: string;
+  /** The super admin who closed it without waiting for everyone */
+  closedBy?: string;
   /** Bumped on every write, so two admins answering at once can't overwrite each other */
   version: number;
 }
