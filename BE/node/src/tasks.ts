@@ -15,8 +15,6 @@ import { type User, listUsers, setBaseRating, setRatingKept } from './repositori
 import { DEFAULT_RATING, computeRatings } from './ratings.js';
 import { nowIso } from './time.js';
 
-/** Each player's base rating comes from this many admins. */
-export const RATERS = 3;
 /** Admins have this long to answer; after that, whoever answered decides. */
 const ANSWER_WITHIN_MS = 7 * 24 * 60 * 60 * 1000;
 /** A rating under this gets a monthly check by one admin. */
@@ -44,7 +42,14 @@ function pickAdmins(admins: User[], exclude: Set<string>, count: number): string
     .map((a) => a.id);
 }
 
-const involved = (t: Task) => new Set([t.playerId, ...t.assignees, ...t.skipped, ...t.answers.map((a) => a.adminId)]);
+/** A rate task goes to every admin except the player being rated. */
+const ratersFor = (admins: User[], playerId: string) => admins.filter((a) => a.id !== playerId).map((a) => a.id);
+
+/** The same task, still waiting on every current admin who hasn't answered or skipped (admins come and go). */
+function withCurrentAdmins(task: Task, admins: User[]): Task {
+  const responded = new Set([...task.skipped, ...task.answers.map((a) => a.adminId)]);
+  return { ...task, assignees: ratersFor(admins, task.playerId).filter((id) => !responded.has(id)) };
+}
 
 function newTask(type: Task['type'], reason: TaskReason, playerId: string, assignees: string[]): Task {
   const now = Date.now();
@@ -67,7 +72,7 @@ function newTask(type: Task['type'], reason: TaskReason, playerId: string, assig
 export async function requestRating(playerId: string, reason: TaskReason): Promise<void> {
   const [users, tasks] = await Promise.all([listUsers(), listTasks()]);
   if (tasks.some((t) => t.status === 'open' && t.type === 'rate' && t.playerId === playerId)) return;
-  const assignees = pickAdmins(users.filter(isAdmin), new Set([playerId]), RATERS);
+  const assignees = ratersFor(users.filter(isAdmin), playerId);
   if (assignees.length === 0) return;
   await createTask(newTask('rate', reason, playerId, assignees));
 }
@@ -76,27 +81,14 @@ export async function requestRating(playerId: string, reason: TaskReason): Promi
 export const requestRatingQuietly = (playerId: string, reason: TaskReason) =>
   requestRating(playerId, reason).catch((err) => console.error('Could not create a rating task for', playerId, err));
 
-/**
- * First run: every active player without a base rating gets a rating task. Players are shared out
- * so each admin gets about the same number, picked at random.
- */
+/** First run: every active player without a base rating gets a rating task, sent to all admins. */
 async function launchRatings(users: User[], tasks: Task[]): Promise<void> {
   if (!(await claimOnce('ratings-launch'))) return;
   const admins = users.filter(isAdmin);
   const open = new Set(tasks.filter((t) => t.status === 'open' && t.type === 'rate').map((t) => t.playerId));
-  const load = new Map(admins.map((a) => [a.id, 0]));
-  // Admins being rated first: they can't rate themselves, so they have the fewest choices of raters
-  const toRate = shuffle(users.filter((u) => isPlayer(u) && u.baseRating === undefined && !open.has(u.id)));
-  toRate.sort((a, b) => Number(isAdmin(b)) - Number(isAdmin(a)));
-  for (const player of toRate) {
-    // Least-loaded admins first, ties broken at random
-    const assignees = shuffle(admins.filter((a) => a.id !== player.id))
-      .sort((a, b) => (load.get(a.id) ?? 0) - (load.get(b.id) ?? 0))
-      .slice(0, RATERS)
-      .map((a) => a.id);
-    if (assignees.length === 0) continue;
-    for (const id of assignees) load.set(id, (load.get(id) ?? 0) + 1);
-    await createTask(newTask('rate', 'launch', player.id, assignees));
+  for (const player of users.filter((u) => isPlayer(u) && u.baseRating === undefined && !open.has(u.id))) {
+    const assignees = ratersFor(admins, player.id);
+    if (assignees.length > 0) await createTask(newTask('rate', 'launch', player.id, assignees));
   }
 }
 
@@ -128,24 +120,14 @@ async function finishRate(task: Task, player: User | undefined): Promise<void> {
   await setBaseRating(player.id, Math.round(base * 100) / 100, task.answers.map(({ adminId, rating }) => ({ adminId, rating })));
 }
 
-/** Tops a rate task back up to 3 admins after a skip; returns false when there's nobody left to ask. */
-function refill(task: Task, admins: User[]): Task {
-  const missing = RATERS - task.answers.length - task.assignees.length;
-  if (missing <= 0) return task;
-  return { ...task, assignees: [...task.assignees, ...pickAdmins(admins, involved(task), missing)] };
-}
-
-const isComplete = (t: Task) =>
-  t.type === 'rate' ? t.answers.length >= RATERS || t.assignees.length === 0 : t.assignees.length === 0;
-
 /** Applies one admin's action to a task, saving and finishing it; retries if someone else saved first. */
 async function act(taskId: string, change: (task: Task, admins: User[], users: User[]) => Task, after?: (task: Task, users: User[]) => Promise<void>) {
   for (let attempt = 0; ; attempt++) {
     const [task, users] = await Promise.all([findTask(taskId), listUsers()]);
     if (!task || task.status !== 'open') throw new HttpError(404, 'This task is already done');
     let next = change(task, users.filter(isAdmin), users);
-    if (next.type === 'rate') next = refill(next, users.filter(isAdmin));
-    const done = isComplete(next) || Date.now() > new Date(next.dueAt).getTime();
+    if (next.type === 'rate') next = withCurrentAdmins(next, users.filter(isAdmin));
+    const done = next.assignees.length === 0 || Date.now() > new Date(next.dueAt).getTime();
     if (done) next = { ...next, status: 'done', closedAt: nowIso() };
     if (!(await saveTask(next, task.version))) {
       if (attempt < SAVE_RETRIES) continue;
@@ -217,10 +199,28 @@ async function closeOverdue(tasks: Task[], users: User[]): Promise<void> {
   }
 }
 
-/** Housekeeping that runs when an admin opens their tasks: launch, monthly check, overdue tasks. */
+/**
+ * Open rate tasks follow the current admins: new admins are added, former ones dropped. Also moves tasks
+ * made when only 3 admins were asked over to all admins.
+ */
+async function syncRaters(tasks: Task[], users: User[]): Promise<void> {
+  const admins = users.filter(isAdmin);
+  for (const task of tasks.filter((t) => t.status === 'open' && t.type === 'rate')) {
+    const next = withCurrentAdmins(task, admins);
+    const before = new Set(task.assignees);
+    if (next.assignees.length === before.size && next.assignees.every((id) => before.has(id))) continue;
+    const done = next.assignees.length === 0;
+    const saved = await saveTask(done ? { ...next, status: 'done', closedAt: nowIso() } : next, task.version);
+    if (saved && done) await finishRate(next, users.find((u) => u.id === task.playerId));
+  }
+}
+
+/** Housekeeping that runs when an admin opens their tasks: overdue tasks, who's asked, launch, monthly check. */
 export async function tidyTasks(): Promise<void> {
   let [users, tasks] = await Promise.all([listUsers(), listTasks()]);
   await closeOverdue(tasks, users);
+  [users, tasks] = await Promise.all([listUsers(), listTasks()]);
+  await syncRaters(tasks, users);
   [users, tasks] = await Promise.all([listUsers(), listTasks()]);
   await launchRatings(users, tasks);
   tasks = await listTasks();

@@ -2,7 +2,7 @@ import { GetCommand, PutCommand } from '@aws-sdk/lib-dynamodb';
 import { db, scanAll, tables } from '../db.js';
 
 /**
- * - rate: 3 random admins give a player a base rating (new player, back after 6+ months, or at launch)
+ * - rate: all admins (except the player) give a player a base rating (new player, back after 6+ months, or at launch)
  * - check: once a month, a rating below 4 asks one admin whether to change the base rating
  */
 export type TaskType = 'rate' | 'check';
