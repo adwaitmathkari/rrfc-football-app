@@ -67,6 +67,8 @@ export const api = {
   rateTask: (taskId: string, rating: number) => request<void>('POST', `/api/tasks/${id(taskId)}/rate`, { rating }),
   skipTask: (taskId: string) => request<void>('POST', `/api/tasks/${id(taskId)}/skip`),
   keepTask: (taskId: string) => request<void>('POST', `/api/tasks/${id(taskId)}/keep`),
+  closeTask: (taskId: string) => request<void>('POST', `/api/tasks/${id(taskId)}/close`),
+  closeAllTasks: () => request<{ closed: number; leftOpen: number }>('POST', '/api/tasks/close-all'),
   createEntry: (input: DirectoryInput) => request<DirectoryEntry>('POST', '/api/directory', input),
   updateEntry: (entryId: string, input: DirectoryInput) =>
     request<DirectoryEntry>('PUT', `/api/directory/${id(entryId)}`, input),

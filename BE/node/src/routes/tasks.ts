@@ -1,12 +1,12 @@
 import { Router } from 'express';
-import { currentUser, isAdminRole, requireAdmin } from '../auth/middleware.js';
+import { currentUser, isAdminRole, requireAdmin, requireSuperAdmin } from '../auth/middleware.js';
 import { HttpError } from '../errors.js';
 import { listEntries } from '../repositories/directory.js';
 import { listGames } from '../repositories/games.js';
 import { listTasks } from '../repositories/tasks.js';
 import { addSkippedTask, findUserById, listUsers } from '../repositories/users.js';
 import { computeRatings } from '../ratings.js';
-import { keepTask, rateTask, skipTask, tidyTasks } from '../tasks.js';
+import { closeAllTasks, closeTask, keepTask, openRateTasks, rateTask, skipTask, tidyTasks } from '../tasks.js';
 import { taskRatingSchema } from '../validation.js';
 
 /** Turf details an admin is asked to fill in when any are missing. */
@@ -74,7 +74,30 @@ tasksRouter.get('/', async (req, res) => {
     .filter((t) => t.missing.length > 0)
     .map(({ turf, missing }) => ({ id: `turf:${turf.id}`, type: 'turf' as const, turfId: turf.id, name: turf.name, missing }));
 
-  res.json({ players: playerTasks, turfs: turfTasks });
+  // Super admin only: every player still collecting ratings, including ones they've already rated
+  const waiting =
+    currentUser(req).role !== 'superadmin'
+      ? []
+      : openRateTasks(tasks, users)
+          .map((t) => ({
+            id: t.id,
+            name: nameOf(t.playerId),
+            rated: t.answers.length,
+            asked: t.answers.length + t.assignees.length,
+            dueAt: t.dueAt,
+          }))
+          .sort((a, b) => a.name.localeCompare(b.name));
+
+  res.json({ players: playerTasks, turfs: turfTasks, waiting });
+});
+
+tasksRouter.post('/close-all', requireSuperAdmin, async (req, res) => {
+  res.json(await closeAllTasks(currentUser(req).userId));
+});
+
+tasksRouter.post('/:id/close', requireSuperAdmin, async (req, res) => {
+  await closeTask(String(req.params.id), currentUser(req).userId);
+  res.status(204).end();
 });
 
 tasksRouter.post('/:id/rate', async (req, res) => {

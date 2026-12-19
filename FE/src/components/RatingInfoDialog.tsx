@@ -29,8 +29,8 @@ export function RatingInfoDialog({ onClose }: { onClose: () => void }) {
 
         <Stack spacing={1.5}>
           <Point icon={<StarIcon fontSize="small" />} title="Base">
-            Starts as the average of 3 random admins' ratings (whole numbers, 3 to 8). Then every result moves it:
-            about +0.15 for a win between even teams, more for a surprise. It keeps what it gains.
+            Starts as the average of the admins' ratings (whole numbers, 3 to 8). Then every result moves it: about
+            +0.15 for a win between even teams, more for a surprise. It keeps what it gains.
           </Point>
           <Point icon={<ShowChartIcon fontSize="small" />} title="Form">
             Your recent streak, on top of the base. Older games fade, and it never goes past ±0.5.

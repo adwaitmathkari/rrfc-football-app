@@ -1,6 +1,5 @@
 import GroupsIcon from '@mui/icons-material/Groups';
 import PlaceIcon from '@mui/icons-material/Place';
-import ShuffleIcon from '@mui/icons-material/Shuffle';
 import StarIcon from '@mui/icons-material/Star';
 import TimerIcon from '@mui/icons-material/Timer';
 import {
@@ -109,7 +108,7 @@ export function PlayerTaskCard({ task, onDone }: { task: PlayerTask; onDone: () 
             value={rating}
             onChange={(_e, v: number | null) => setRating(v)}
             aria-label={`Rating for ${p.name}`}
-            sx={{ display: 'grid', gridTemplateColumns: 'repeat(8, 1fr)' }}
+            sx={{ display: 'grid', gridTemplateColumns: `repeat(${RATINGS.length}, 1fr)` }}
           >
             {RATINGS.map((r) => (
               <ToggleButton
@@ -148,7 +147,7 @@ export function PlayerTaskCard({ task, onDone }: { task: PlayerTask; onDone: () 
 
           {!check && (
             <Typography variant="caption" color="text.secondary">
-              Asked: {task.asked.map((a) => a.name).join(', ')} · {answered} of {task.asked.length} answered
+              Sent to all admins · {answered} of {task.asked.length} answered
             </Typography>
           )}
         </Stack>
@@ -205,14 +204,15 @@ export function RatingPanelIntro({ count, onClose }: { count: number; onClose: (
           This sets the starting rating used to pick fair teams.
         </Typography>
         <Stack spacing={1.5}>
-          <Point icon={<ShuffleIcon fontSize="small" />} title="3 admins per player">
-            Picked at random. The rating is the average of the three. Nobody rates themselves.
+          <Point icon={<GroupsIcon fontSize="small" />} title="Every admin rates every player">
+            The rating is the average of everyone who answers. Nobody rates themselves.
           </Point>
-          <Point icon={<GroupsIcon fontSize="small" />} title="Whole numbers, 3 to 8">
-            6 is an average player in our group. Skip anyone you don't know; another admin gets asked.
+          <Point icon={<StarIcon fontSize="small" />} title="Whole numbers, 3 to 8">
+            6 is an average player in our group. Skip anyone you don't know; the other admins decide.
           </Point>
           <Point icon={<TimerIcon fontSize="small" />} title="7 days">
-            After that, whoever answered decides. If nobody did, the player starts at 6.
+            The rating is set once every admin has answered or skipped, or the super admin closes it. After 7 days,
+            whoever answered decides; if nobody did, the player starts at 6.
           </Point>
         </Stack>
       </DialogContent>
