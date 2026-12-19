@@ -9,30 +9,26 @@ import {
   Chip,
   CircularProgress,
   IconButton,
-  Link,
+  List,
+  ListItemButton,
   Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
   TextField,
   Typography,
 } from '@mui/material';
 import { useState } from 'react';
 import { Link as RouterLink } from 'react-router';
 import { api } from '../api/endpoints';
-import type { Position, User } from '../api/types';
+import type { Game, Position, User } from '../api/types';
 import { ChangePasswordDialog } from '../components/ChangePasswordDialog';
 import { FormGuide } from '../components/FormGuide';
 import { POSITION_META, PositionDot } from '../components/PositionBadges';
 import { PositionsEditor } from '../components/PositionsEditor';
 import { RatingInfoDialog } from '../components/RatingInfoDialog';
+import { PAGE, ShowMore } from '../components/ShowMore';
 import { TeamChip } from '../components/TeamChip';
 import { useAuth } from '../context/AuthContext';
 import { useLoad, usePastGameStats } from '../hooks/useLoad';
-import { errorMessage, formatDate, outcomeFor, teamOf } from '../utils/format';
+import { errorMessage, formatDate, gameStartsAt, outcomeFor, teamOf } from '../utils/format';
 import { isAdmin } from '../utils/roles';
 import { AdminUsersCard } from './AdminUsersCard';
 import { AppearanceCard, MeLinksCard, MyClubsCard } from './MeSections';
@@ -257,6 +253,7 @@ const outcomeColor = { W: 'success', L: 'error', D: 'default' } as const;
 
 function MatchHistory({ userId }: { userId: string }) {
   const { data: games, error, loading } = useLoad(api.myGames);
+  const [shown, setShown] = useState(PAGE);
 
   return (
     <Card>
@@ -268,47 +265,41 @@ function MatchHistory({ userId }: { userId: string }) {
         {error && <Alert severity="error">{error}</Alert>}
         {games && games.length === 0 && <Typography color="text.secondary">No matches yet.</Typography>}
         {games && games.length > 0 && (
-          <TableContainer>
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell>Match</TableCell>
-                  <TableCell>Date</TableCell>
-                  <TableCell>Location</TableCell>
-                  <TableCell>Team</TableCell>
-                  <TableCell>Score (Blue–White)</TableCell>
-                  <TableCell>Result</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {games.map((g) => {
-                  const team = teamOf(g, userId);
-                  const outcome = outcomeFor(g, userId);
-                  return (
-                    <TableRow key={g.id}>
-                      <TableCell>
-                        <Link component={RouterLink} to={`/games/${g.id}`}>
-                          #{g.id.slice(0, 8)}
-                        </Link>
-                      </TableCell>
-                      <TableCell>{formatDate(g.date)}</TableCell>
-                      <TableCell>{g.location}</TableCell>
-                      <TableCell>
-                        {/* Squad games can be on the list before teams are picked */}
-                        <TeamChip team={team} label={team === 'blue' ? 'Blue' : team === 'white' ? 'White' : 'Squad'} />
-                      </TableCell>
-                      <TableCell>{g.score ? `${g.score.team1} – ${g.score.team2}` : '—'}</TableCell>
-                      <TableCell>
-                        {outcome ? <Chip size="small" label={outcome} color={outcomeColor[outcome]} /> : '—'}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </TableContainer>
+          <>
+            <List disablePadding>
+              {games.slice(0, shown).map((g, i) => (
+                <HistoryRow key={g.id} game={g} userId={userId} divider={i < Math.min(shown, games.length) - 1} />
+              ))}
+            </List>
+            <ShowMore total={games.length} shown={shown} onMore={() => setShown(shown + PAGE)} />
+          </>
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/** One game: score, date and place, your team and result. Tapping it opens the game. */
+function HistoryRow({ game, userId, divider }: { game: Game; userId: string; divider: boolean }) {
+  const team = teamOf(game, userId);
+  const outcome = outcomeFor(game, userId);
+  return (
+    <ListItemButton component={RouterLink} to={`/games/${game.id}`} divider={divider} sx={{ px: 1, gap: 1 }}>
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography variant="body2" sx={{ fontWeight: 700 }}>
+          {game.score
+            ? `Blue ${game.score.team1} – ${game.score.team2} White`
+            : gameStartsAt(game) > new Date()
+              ? 'Upcoming'
+              : 'No score yet'}
+        </Typography>
+        <Typography variant="caption" color="text.secondary" noWrap component="div">
+          {formatDate(game.date)} · {game.location}
+        </Typography>
+      </Box>
+      {/* Squad games can be on the list before teams are picked */}
+      <TeamChip team={team} label={team === 'blue' ? 'Blue' : team === 'white' ? 'White' : 'Squad'} />
+      {outcome && <Chip size="small" label={outcome} color={outcomeColor[outcome]} sx={{ width: 32, fontWeight: 700 }} />}
+    </ListItemButton>
   );
 }

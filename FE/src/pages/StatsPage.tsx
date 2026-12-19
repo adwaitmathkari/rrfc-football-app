@@ -59,6 +59,9 @@ const SORT_COLUMN: Record<SortKey, StatsColumn> = {
   motm: 'motm',
 };
 
+/** Keeps names in view while the table scrolls sideways. Solid, so the numbers don't show through. */
+const PINNED = { position: 'sticky', left: 0, zIndex: 1, bgcolor: 'rgb(var(--rrfc-glass))' } as const;
+
 const signed = (n: number) => (n > 0 ? `+${n.toFixed(2)}` : n < 0 ? `−${Math.abs(n).toFixed(2)}` : '± 0');
 
 export function StatsPage() {
@@ -132,7 +135,7 @@ export function StatsPage() {
           <TableHead>
             <TableRow>
               <TableCell>#</TableCell>
-              <TableCell>Player</TableCell>
+              <TableCell sx={PINNED}>Player</TableCell>
               {on('positions') && <TableCell>Pos</TableCell>}
               {on('rating') && head('rating', 'Rating', 'Base from the admins plus form')}
               {on('form') && head('form', 'Form', 'How results moved the rating lately')}
@@ -158,7 +161,19 @@ export function StatsPage() {
               return (
                 <TableRow key={u.id} selected={u.id === user?.id}>
                   <TableCell>{i + 1}</TableCell>
-                  <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    sx={{
+                      ...PINNED,
+                      whiteSpace: 'nowrap',
+                      maxWidth: { xs: '45vw', sm: 'none' },
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      // Your own row: the same tint as the rest of it, over the solid backing
+                      ...(u.id === user?.id && {
+                        backgroundImage: 'linear-gradient(rgba(var(--mui-palette-primary-mainChannel) / var(--mui-palette-action-selectedOpacity)) 0 0)',
+                      }),
+                    }}
+                  >
                     {u.name}
                     {u.guest && <Chip size="small" variant="outlined" label="Guest" sx={{ ml: 1 }} />}
                   </TableCell>
