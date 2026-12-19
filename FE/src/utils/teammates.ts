@@ -1,5 +1,6 @@
 import type { Game } from '../api/types';
 import { gameStartsAt, outcomeFor } from './format';
+import { spotsOf } from './half';
 
 export type Span = 'last10' | 'all';
 
@@ -18,7 +19,8 @@ export const MIN_GAMES: Record<Span, number> = { last10: 2, all: 3 };
 
 /**
  * One player's record with each teammate (same team) and against each rival (other team), from scored
- * games. "Last 10" means that player's own last 10 games.
+ * games. "Last 10" means that player's own last 10 games. Someone they swapped with isn't a teammate for
+ * that game: they were never on the pitch together.
  */
 export function teammatesAndRivals(games: Game[], playerId: string, span: Span) {
   const played = games
@@ -41,7 +43,8 @@ export function teammatesAndRivals(games: Game[], playerId: string, span: Span) 
     const outcome = outcomeFor(g, playerId)!;
     const mine = g.team1.includes(playerId) ? g.team1 : g.team2;
     const theirs = mine === g.team1 ? g.team2 : g.team1;
-    for (const id of mine) if (id !== playerId) add(withMap, id, outcome);
+    const spot = spotsOf(mine, g.half).find((s) => s.includes(playerId))!;
+    for (const id of mine) if (!spot.includes(id)) add(withMap, id, outcome);
     for (const id of theirs) add(againstMap, id, outcome);
   }
 

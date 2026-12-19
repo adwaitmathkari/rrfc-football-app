@@ -3,6 +3,7 @@ import ShuffleIcon from '@mui/icons-material/Shuffle';
 import { Box, Button, Chip, Dialog, DialogActions, DialogContent, Stack, Typography } from '@mui/material';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DirectoryEntry, Game, PublicUser } from '../api/types';
+import { spotsOf } from '../utils/half';
 import { drawLineup, formation, lineupPlace, pickStarters, sideSize } from '../utils/lineup';
 
 interface Props {
@@ -19,19 +20,23 @@ export function LineupDialog({ game, nameOf, userOf, turf, onClose }: Props) {
   const canvas = useRef<HTMLCanvasElement>(document.createElement('canvas'));
   const [url, setUrl] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
-  const biggest = Math.max(game.team1.length, game.team2.length);
-  const smallest = Math.min(game.team1.length, game.team2.length);
+  // Two players who swap take one place on the pitch, under the first one's id
+  const spots = useMemo(() => new Map(spotsOf([...game.team1, ...game.team2], game.half).map((s) => [s[0], s])), [game]);
+  const team1 = game.team1.filter((id) => spots.has(id));
+  const team2 = game.team2.filter((id) => spots.has(id));
+  const biggest = Math.max(team1.length, team2.length);
+  const smallest = Math.min(team1.length, team2.length);
   // The turf's format if it has one, else the smaller team (so nobody is benched unless needed)
   const [size, setSize] = useState(() => Math.min(sideSize(turf?.format) ?? smallest, biggest));
   const [seed, setSeed] = useState(0);
-  const positionsOf = (id: string) => userOf(id)?.positions ?? [];
+  const positionsOf = (id: string) => (spots.get(id) ?? [id]).flatMap((x) => userOf(x)?.positions ?? []);
 
   const sides = useMemo(() => {
     const side = (ids: string[]) => {
       const { starters, subs } = pickStarters(ids, size, positionsOf);
       return { placed: formation(starters, positionsOf), subs };
     };
-    return { blue: side(game.team1), white: side(game.team2) };
+    return { blue: side(team1), white: side(team2) };
     // seed: a new random pick of subs on Shuffle
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game, size, seed]);

@@ -1,5 +1,6 @@
 import type { DirectoryEntry, Game } from '../api/types';
 import { formatDate, teamsComplete, shortDate } from './format';
+import { spotCount, spotName, spotsOf } from './half';
 import { mapsLink } from './upi';
 
 /** WhatsApp-formatted game summary (*bold* is WhatsApp markup). With a turf, adds directions and who to pay. */
@@ -8,17 +9,19 @@ export function gameShareText(
   nameOf: (userId: string) => string,
   turf?: DirectoryEntry,
 ): string {
-  const team = (ids: string[]) => ids.map(nameOf).join(', ');
+  const team = (ids: string[]) => spotsOf(ids, game.half).map((s) => spotName(s, game.half, nameOf)).join(', ');
+  const count = (ids: string[]) => spotCount(ids, game.half);
   const lines = ['⚽ *RRFC game*', `📅 ${formatDate(game.date)} · ${game.timeFrom}–${game.timeTo}`];
   if (game.rematchOf) lines.push(`🔁 Rematch of ${shortDate(game.rematchOf.date)}`);
   lines.push(`📍 ${turf?.name ?? game.location}`);
   if (turf) lines.push(`🗺️ ${mapsLink(turf)}`);
   lines.push('');
   if (teamsComplete(game)) {
-    lines.push(`🔵 *Blue (${game.team1.length})*: ${team(game.team1)}`, `⚪ *White (${game.team2.length})*: ${team(game.team2)}`);
+    lines.push(`🔵 *Blue (${count(game.team1)})*: ${team(game.team1)}`, `⚪ *White (${count(game.team2)})*: ${team(game.team2)}`);
   } else {
-    lines.push(`👥 *Squad (${game.players.length})*: ${team(game.players)}`, '_Teams to be picked_');
+    lines.push(`👥 *Squad (${count(game.players)})*: ${team(game.players)}`, '_Teams to be picked_');
   }
+  if (game.half?.length) lines.push(`_${game.half.some((s) => s.length === 2) ? '/ = swapping, half the game each' : '½ = half the game'}_`);
   if (game.score) lines.push('', `🏁 *Final*: Blue ${game.score.team1} – ${game.score.team2} White`);
   if (turf?.upiId) lines.push('', `💸 Pay: ${turf.upiId}${turf.price ? ` (${turf.price})` : ''}`);
   return lines.join('\n');

@@ -44,6 +44,7 @@ const round2 = (v: number) => Math.round(v * 100) / 100;
  * after fading the old form, and the base by BASE_STEP × (result − expected) for games after the admins
  * last rated them (earlier games were already in the admins' minds). So a surprise win counts for more
  * than an expected one. A new admin rating replaces the base, and results build from there again.
+ * Someone who played half a game counts half in their team's average, and moves (and fades) half as much.
  */
 export function computeRatings(users: User[], games: Game[]): Map<string, PlayerRating> {
   const ratedAt = new Map(users.flatMap((u) => (u.ratedAt ? [[u.id, new Date(u.ratedAt).getTime()] as const] : [])));
@@ -62,16 +63,20 @@ export function computeRatings(users: User[], games: Game[]): Map<string, Player
     return r;
   };
   const value = (r: PlayerRating) => clamp((r.base ?? DEFAULT_RATING) + r.form, MIN_RATING, MAX_RATING);
-  const avg = (ids: string[]) => ids.reduce((s, id) => s + value(get(id)), 0) / ids.length;
+  /** Average weighted by time played, so two players sharing a spot count as one */
+  const avg = (ids: string[], share: (id: string) => number) =>
+    ids.reduce((s, id) => s + value(get(id)) * share(id), 0) / ids.reduce((s, id) => s + share(id), 0);
 
   const scored = games
     .filter((g) => hasScore(g) && g.team1.length > 0 && g.team2.length > 0)
     .sort((a, b) => gameStartsAt(a.date, a.timeFrom).getTime() - gameStartsAt(b.date, b.timeFrom).getTime());
   for (const g of scored) {
     const startsAt = gameStartsAt(g.date, g.timeFrom).getTime();
+    const half = new Set(g.half?.flat());
+    const share = (id: string) => (half.has(id) ? 0.5 : 1);
     const s1 = g.scoreTeam1 ?? 0;
     const s2 = g.scoreTeam2 ?? 0;
-    const blueExpected = 1 / (1 + 10 ** ((avg(g.team2) - avg(g.team1)) / 2));
+    const blueExpected = 1 / (1 + 10 ** ((avg(g.team2, share) - avg(g.team1, share)) / 2));
     const blueResult = s1 === s2 ? 0.5 : s1 > s2 ? 1 : 0;
     for (const [team, diff, result] of [
       [g.team1, blueResult - blueExpected, s1 > s2 ? 'W' : s1 < s2 ? 'L' : 'D'],
@@ -79,9 +84,9 @@ export function computeRatings(users: User[], games: Game[]): Map<string, Player
     ] as const) {
       for (const id of team) {
         const r = get(id);
-        r.form = clamp(r.form * FORM_FADE + FORM_STEP * diff, -FORM_CAP, FORM_CAP);
+        r.form = clamp(r.form * FORM_FADE ** share(id) + FORM_STEP * diff * share(id), -FORM_CAP, FORM_CAP);
         if (r.base !== null && startsAt >= (ratedAt.get(id) ?? Infinity)) {
-          const moved = clamp(r.base + BASE_STEP * diff, MIN_RATING, MAX_RATING);
+          const moved = clamp(r.base + BASE_STEP * diff * share(id), MIN_RATING, MAX_RATING);
           r.fromResults += moved - r.base;
           r.base = moved;
         }

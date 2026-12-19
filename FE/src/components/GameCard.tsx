@@ -19,6 +19,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { DirectoryEntry, Game, PublicUser } from '../api/types';
 import { GAME_TILE } from '../theme';
 import { formatDate, type Team, teamsComplete } from '../utils/format';
+import { type Half, spotCount, spotName, spotsOf } from '../utils/half';
 import { gameShareText, shareToWhatsApp } from '../utils/share';
 import { mapsLink } from '../utils/upi';
 import { LineupDialog } from './LineupDialog';
@@ -112,8 +113,8 @@ export function GameCard({ game, nameOf, userOf, turf, highlighted = false, onEd
 
           {(game.team1.length > 0 || game.team2.length > 0) && (
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-              <TeamList title="Blue" team="blue" ids={game.team1} nameOf={nameOf} userOf={userOf} />
-              <TeamList title="White" team="white" ids={game.team2} nameOf={nameOf} userOf={userOf} />
+              <TeamList title="Blue" team="blue" ids={game.team1} half={game.half} nameOf={nameOf} userOf={userOf} />
+              <TeamList title="White" team="white" ids={game.team2} half={game.half} nameOf={nameOf} userOf={userOf} />
             </Stack>
           )}
 
@@ -123,6 +124,7 @@ export function GameCard({ game, nameOf, userOf, turf, highlighted = false, onEd
                 title={game.team1.length + game.team2.length > 0 ? 'Not on a team yet' : 'Squad'}
                 team={null}
                 ids={unassigned}
+                half={game.half}
                 nameOf={nameOf}
                 userOf={userOf}
               />
@@ -170,25 +172,26 @@ interface TeamListProps {
   title: string;
   team: Team | null;
   ids: string[];
+  half?: Half;
   nameOf: (userId: string) => string;
   userOf: (userId: string) => PublicUser | undefined;
 }
 
-/** Player chips with each player's main position as a small dot. */
-function TeamList({ title, team, ids, nameOf, userOf }: TeamListProps) {
+/** Player chips with each player's main position as a small dot. Two who swap share one chip. */
+function TeamList({ title, team, ids, half, nameOf, userOf }: TeamListProps) {
   return (
     <Box sx={{ flex: 1 }}>
       <Typography variant="subtitle2" gutterBottom>
-        {title} ({ids.length})
+        {title} ({spotCount(ids, half)})
       </Typography>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-        {ids.map((id) => {
-          const main = userOf(id)?.positions[0];
+        {spotsOf(ids, half).map((spot) => {
+          const main = userOf(spot[0])?.positions[0];
           return (
             <TeamChip
-              key={id}
+              key={spot[0]}
               team={team}
-              label={nameOf(id)}
+              label={spotName(spot, half, nameOf)}
               icon={main ? <PositionDot position={main} main={false} /> : undefined}
               sx={{ '& .MuiChip-icon': { ml: '3px' } }}
             />

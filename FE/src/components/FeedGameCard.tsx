@@ -6,6 +6,7 @@ import { Link as RouterLink } from 'react-router';
 import type { DirectoryEntry, Game } from '../api/types';
 import { GAME_TILE } from '../theme';
 import { outcomeFor, relativeDay, teamOf, teamsComplete } from '../utils/format';
+import { spotCount } from '../utils/half';
 import { gameShareText, shareToWhatsApp } from '../utils/share';
 import { MotmLine } from './MotmVoteCard';
 import { RematchChip } from './RematchChip';
@@ -28,7 +29,7 @@ export function FeedGameCard({ game, userId, nameOf, turf }: Props) {
   const squadLine = game.score
     ? null
     : teamsComplete(game)
-      ? `Blue ${game.team1.length} v White ${game.team2.length}${team ? ` · you're ${team === 'blue' ? 'Blue' : 'White'}` : ''}`
+      ? `Blue ${spotCount(game.team1, game.half)} v White ${spotCount(game.team2, game.half)}${team ? ` · you're ${team === 'blue' ? 'Blue' : 'White'}` : ''}`
       : `Squad of ${game.players.length} · teams not picked${inSquad ? " · you're in" : ''}`;
 
   return (

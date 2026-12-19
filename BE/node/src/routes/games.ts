@@ -18,7 +18,7 @@ import {
 } from '../repositories/motm.js';
 import { type User, findUsersByIds } from '../repositories/users.js';
 import { gameEndsAt, gameStartsAt, nowIso } from '../time.js';
-import { type GameInput, gameSchema, motmVoteSchema } from '../validation.js';
+import { type GameInput, gameSchema, motmVoteSchema, onDifferentTeams } from '../validation.js';
 import { checkReturning } from '../tasks.js';
 
 export const gamesRouter = Router();
@@ -91,6 +91,13 @@ gamesRouter.get('/:id', async (req, res) => {
   res.json(withMotm(game, vote, currentUser(req).userId));
 });
 
+/** Saved half games when a client doesn't send them: drops players who left, and ends swaps now split over two teams. */
+const keptHalf = (half: string[][], { players, team1, team2 }: GameInput): string[][] =>
+  half
+    .map((spot) => spot.filter((id) => players.includes(id)))
+    .filter((spot) => spot.length > 0)
+    .flatMap((spot) => (onDifferentTeams(spot, team1, team2) ? spot.map((id) => [id]) : [spot]));
+
 async function buildGame(
   input: GameInput,
   base: Pick<Game, 'id' | 'createdBy' | 'createdAt'>,
@@ -117,6 +124,7 @@ async function buildGame(
       rematchOf = { gameId: earlier.id, date: earlier.date };
     }
   }
+  const half = input.half ?? keptHalf(previous?.half ?? [], input);
   const game: Game = {
     ...base,
     date: input.date,
@@ -128,6 +136,7 @@ async function buildGame(
     players,
     team1: input.team1,
     team2: input.team2,
+    ...(half.length > 0 && { half }),
     scoreTeam1: input.score?.team1,
     scoreTeam2: input.score?.team2,
     updatedAt: nowIso(),
