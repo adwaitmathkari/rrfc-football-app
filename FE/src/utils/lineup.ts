@@ -1,5 +1,6 @@
 import type { Game, Position } from '../api/types';
 import { formatDate } from './format';
+import { spotName, spotsOf } from './half';
 
 type Line = 'DEF' | 'MID' | 'ATT';
 const LINES: Line[] = ['DEF', 'MID', 'ATT'];
@@ -112,6 +113,7 @@ export function shortNames(ids: string[], nameOf: (id: string) => string): Map<s
   );
 }
 
+/** One id per dot: two players who swap appear once, under the first one's id (the label names both). */
 export interface LineupSide {
   placed: Placed[];
   subs: string[];
@@ -152,7 +154,12 @@ export async function drawLineup(
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d')!;
-  const names = shortNames([...game.team1, ...game.team2], nameOf);
+  const short = shortNames([...game.team1, ...game.team2], nameOf);
+  const names = new Map(
+    [game.team1, game.team2].flatMap((team) =>
+      spotsOf(team, game.half).map((s) => [s[0], spotName(s, game.half, (id) => short.get(id) ?? '')] as const),
+    ),
+  );
 
   // Background
   const bg = ctx.createLinearGradient(0, 0, 0, H);
@@ -284,9 +291,14 @@ export async function drawLineup(
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(p.role, x, y + 1);
-        ctx.font = `700 26px ${FONT}`;
         ctx.textBaseline = 'alphabetic';
-        const label = fit(ctx, names.get(p.id) ?? '', Math.min(gap - 16, 260));
+        const name = names.get(p.id) ?? '';
+        const room = Math.min(gap - 16, 260);
+        // Two names need more room: go a little smaller before cutting them short
+        let fontSize = 26;
+        do ctx.font = `700 ${fontSize}px ${FONT}`;
+        while (ctx.measureText(name).width > room && name.includes(' / ') && --fontSize >= 18);
+        const label = fit(ctx, name, room);
         const ly = y + 64;
         ctx.lineWidth = 6;
         ctx.strokeStyle = 'rgba(0,0,0,0.55)';
