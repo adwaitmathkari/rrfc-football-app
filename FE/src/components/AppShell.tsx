@@ -17,7 +17,8 @@ import {
   Typography,
   useMediaQuery,
 } from '@mui/material';
-import { Link as RouterLink, Outlet, useLocation } from 'react-router';
+import { useLayoutEffect } from 'react';
+import { Link as RouterLink, Outlet, useLocation, useNavigationType } from 'react-router';
 import { useAuth } from '../context/AuthContext';
 import { useScrolledDown } from '../hooks/useScrolledDown';
 import { glass, HAIRLINE } from '../theme';
@@ -36,6 +37,14 @@ const TABS = [
 export function AppShell() {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
+  const navigationType = useNavigationType();
+
+  // A new page opens at the top; Back and Forward are left to the browser, which returns to where you were.
+  // Layout effect: runs before a page's own effects, so a linked game can still scroll itself into view.
+  useLayoutEffect(() => {
+    if (navigationType !== 'POP') window.scrollTo(0, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
 
   const currentTab =
     TABS.find((t) => [t.path, ...(t.also ?? [])].some((p) => pathname.startsWith(p)))?.path ?? false;
