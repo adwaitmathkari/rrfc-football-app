@@ -149,6 +149,10 @@ const unique = (ids: string[]) => new Set(ids).size === ids.length;
  * Teams can be empty or partial while being picked; a score needs everyone assigned.
  * `players` may be omitted by older clients, in which case the squad is team1 + team2.
  */
+/** True when two players who share a spot aren't on the same side (including only one having a team). */
+export const onDifferentTeams = (spot: string[], team1: string[], team2: string[]): boolean =>
+  [team1, team2].some((team) => spot.some((id) => team.includes(id)) && !spot.every((id) => team.includes(id)));
+
 export const gameSchema = z
   .object({
     date: z
@@ -164,6 +168,8 @@ export const gameSchema = z
     players: z.array(userId).max(40).optional(),
     team1: z.array(userId).max(20).default([]),
     team2: z.array(userId).max(20).default([]),
+    /** Half games: [a, b] swap with each other, [a] plays half with no swap; omitted keeps what's saved */
+    half: z.array(z.array(userId).min(1).max(2)).max(40).optional(),
     score: z.object({ team1: goals, team2: goals }).nullable().optional(),
     /** Id of the earlier game these teams repeat (Rematch); null clears it, omitted keeps it */
     rematchOf: z.string().min(1).max(64).nullable().optional(),
@@ -178,6 +184,15 @@ export const gameSchema = z
   .refine((g) => [...g.team1, ...g.team2].every((id) => g.players.includes(id)), {
     message: 'team players must be in the squad',
     path: ['team1'],
+  })
+  .refine((g) => !g.half || unique(g.half.flat()), { message: 'a player can only have one swap', path: ['half'] })
+  .refine((g) => !g.half || g.half.flat().every((id) => g.players.includes(id)), {
+    message: 'half-game players must be in the squad',
+    path: ['half'],
+  })
+  .refine((g) => !g.half || g.half.every((spot) => !onDifferentTeams(spot, g.team1, g.team2)), {
+    message: 'players who swap must be on the same team',
+    path: ['half'],
   })
   .refine(
     (g) => !g.score || (g.team1.length > 0 && g.team2.length > 0 && g.team1.length + g.team2.length === g.players.length),

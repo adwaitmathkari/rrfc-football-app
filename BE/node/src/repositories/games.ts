@@ -16,6 +16,11 @@ export interface Game {
   players: string[];
   team1: string[]; // Blue
   team2: string[]; // White
+  /**
+   * Half games: [a, b] swap with each other and share one spot, [a] plays half with no swap.
+   * Everyone not listed plays the full game. Results count in full for everyone.
+   */
+  half?: string[][];
   scoreTeam1?: number | null;
   scoreTeam2?: number | null;
   createdBy: string;
@@ -137,6 +142,7 @@ export const toGameDto = (g: Game) => ({
   players: g.players,
   team1: g.team1,
   team2: g.team2,
+  half: g.half ?? [],
   score: hasScore(g) ? { team1: g.scoreTeam1, team2: g.scoreTeam2 } : null,
   createdBy: g.createdBy,
   createdAt: g.createdAt,

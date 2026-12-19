@@ -4,6 +4,7 @@ import ShowChartIcon from '@mui/icons-material/ShowChart';
 import ShuffleIcon from '@mui/icons-material/Shuffle';
 import SportsHandballIcon from '@mui/icons-material/SportsHandball';
 import StarIcon from '@mui/icons-material/Star';
+import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
 import { Box, Button, Dialog, DialogActions, DialogContent, Stack, Typography } from '@mui/material';
 import type { ReactNode } from 'react';
 
@@ -33,7 +34,8 @@ export function RatingInfoDialog({ onClose }: { onClose: () => void }) {
             +0.15 for a win between even teams, more for a surprise. It keeps what it gains.
           </Point>
           <Point icon={<ShowChartIcon fontSize="small" />} title="Form">
-            Your recent streak, on top of the base. Older games fade, and it never goes past ±0.5.
+            Your recent streak, on top of the base. Older games fade, and it never goes past ±0.5. Half a game moves
+            base and form half as much.
           </Point>
         </Stack>
 
@@ -86,6 +88,9 @@ export function AutoTeamsInfoDialog({ onClose }: { onClose: () => void }) {
           </Point>
           <Point icon={<ShuffleIcon fontSize="small" />} title="Shuffle">
             Gives another split that's just as fair.
+          </Point>
+          <Point icon={<SwapHorizIcon fontSize="small" />} title="Half games">
+            Two players who swap stay on the same team and count as one, at their average rating.
           </Point>
         </Stack>
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', textAlign: 'center', mt: 2 }}>

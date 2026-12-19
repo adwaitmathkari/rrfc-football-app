@@ -27,6 +27,7 @@ import type { Game, Position, PublicUser } from '../api/types';
 import { useLoad } from '../hooks/useLoad';
 import { averageRating, DEFAULT_RATING, placeNewcomers, type Player, suggestTeams } from '../utils/balance';
 import { errorMessage, formatDate, type Outcome, type Team, teamsComplete } from '../utils/format';
+import { type Half, shareOf, spotCount, spotsOf } from '../utils/half';
 import { DEFAULT_CAP, findRematch, MAX_CAP, type Rematch } from '../utils/rematch';
 import { FormGuide } from './FormGuide';
 import { AutoTeamsInfoDialog } from './RatingInfoDialog';
@@ -103,7 +104,9 @@ export function TeamPickerDialog({ game, userOf, form, past, rematchCap, onSetti
   const complete = teamsComplete({ players: squad, team1, team2 });
   // Players the app can't look up still get a team, counted as average
   const asPlayers = (ids: string[]): Player[] =>
-    ids.map((id) => ({ id, positions: userOf(id)?.positions ?? [], rating: baseOf(id) }));
+    ids.map((id) => ({ id, positions: userOf(id)?.positions ?? [], rating: baseOf(id), share: shareOf(id, game.half) }));
+  // One row per spot: two players who swap are picked together
+  const spots = spotsOf(squad, game.half);
   const blueAvg = averageRating(asPlayers(team1));
   const whiteAvg = averageRating(asPlayers(team2));
 
@@ -117,14 +120,21 @@ export function TeamPickerDialog({ game, userOf, form, past, rematchCap, onSetti
 
   /** Fill both teams fairly; pressing again gives a different fair split. */
   const suggest = () => {
-    setTeams(suggestTeams(asPlayers(squad), { blue: team1, white: team2 }));
+    setTeams(suggestTeams(spots.map(asPlayers), { blue: team1, white: team2 }));
     setSuggested(true);
     setRematchUsed(false);
   };
 
   /** Same sides as last time; anyone new goes wherever keeps it fairest. */
   const applyRematch = (r: Rematch) => {
-    setTeams(placeNewcomers(asPlayers(r.blue), asPlayers(r.white), asPlayers(r.newcomers)));
+    // Two who swap go where they were; if they were on different sides, they're placed like anyone new
+    const side = (spot: string[]) => {
+      const blue = spot.some((id) => r.blue.includes(id));
+      const white = spot.some((id) => r.white.includes(id));
+      return blue === white ? 'new' : blue ? 'blue' : 'white';
+    };
+    const on = (s: string) => spots.filter((spot) => side(spot) === s);
+    setTeams(placeNewcomers(asPlayers(on('blue').flat()), asPlayers(on('white').flat()), on('new').map(asPlayers)));
     setRematchUsed(true);
   };
 
@@ -163,8 +173,8 @@ export function TeamPickerDialog({ game, userOf, form, past, rematchCap, onSetti
           />
         )}
         <Stack direction="row" spacing={1}>
-          <TeamSummary team="blue" ids={team1} userOf={userOf} />
-          <TeamSummary team="white" ids={team2} userOf={userOf} />
+          <TeamSummary team="blue" ids={team1} half={game.half} userOf={userOf} />
+          <TeamSummary team="white" ids={team2} half={game.half} userOf={userOf} />
         </Stack>
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center', justifyContent: 'space-between', mt: 1 }}>
           <Box>
@@ -200,36 +210,45 @@ export function TeamPickerDialog({ game, userOf, form, past, rematchCap, onSetti
       <DialogContent sx={{ pt: 1.5 }}>
         {error && <Alert severity="error" sx={{ mb: 1.5 }}>{error}</Alert>}
         <Paper variant="outlined">
-          {squad.map((id, i) => {
-            const user = userOf(id);
+          {spots.map((spot, i) => {
+            const names = spot.map((id) => userOf(id)?.name ?? 'Unknown player');
             return (
               <Stack
-                key={id}
+                key={spot[0]}
                 direction="row"
                 spacing={1}
                 sx={{ alignItems: 'center', px: 1.5, py: 0.75, borderTop: i > 0 ? 1 : 0, borderColor: 'divider' }}
               >
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography noWrap>{user?.name ?? 'Unknown player'}</Typography>
-                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                    <Typography
-                      variant="caption"
-                      sx={{ fontWeight: 700, minWidth: 22 }}
-                      color={ratings.data?.[id]?.base == null ? 'text.secondary' : 'text.primary'}
-                      title={ratings.data?.[id]?.base == null ? 'Not rated yet, counts as 6' : 'Base rating'}
-                    >
-                      {+baseOf(id).toFixed(1)}
+                <Stack spacing={0.5} sx={{ flex: 1, minWidth: 0 }}>
+                  {spot.map((id, n) => (
+                    <Box key={id}>
+                      <Typography noWrap>{names[n]}</Typography>
+                      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                        <Typography
+                          variant="caption"
+                          sx={{ fontWeight: 700, minWidth: 22 }}
+                          color={ratings.data?.[id]?.base == null ? 'text.secondary' : 'text.primary'}
+                          title={ratings.data?.[id]?.base == null ? 'Not rated yet, counts as 6' : 'Base rating'}
+                        >
+                          {+baseOf(id).toFixed(1)}
+                        </Typography>
+                        <PositionBadges positions={userOf(id)?.positions ?? []} />
+                        <FormGuide outcomes={form.get(id)} size={14} />
+                      </Stack>
+                    </Box>
+                  ))}
+                  {shareOf(spot[0], game.half) < 1 && (
+                    <Typography variant="caption" color="text.secondary">
+                      {spot.length === 2 ? 'Swapping, half the game each' : 'Half game'}
                     </Typography>
-                    <PositionBadges positions={user?.positions ?? []} />
-                    <FormGuide outcomes={form.get(id)} size={14} />
-                  </Stack>
-                </Box>
+                  )}
+                </Stack>
                 <ToggleButtonGroup
                   exclusive
                   size="small"
-                  value={choice[id]}
-                  onChange={(_e, value: Choice | null) => value && setChoice((c) => ({ ...c, [id]: value }))}
-                  aria-label={`Team for ${user?.name ?? 'player'}`}
+                  value={choice[spot[0]]}
+                  onChange={(_e, value: Choice | null) => value && setChoice((c) => ({ ...c, ...Object.fromEntries(spot.map((id) => [id, value])) }))}
+                  aria-label={`Team for ${names.join(' and ')}`}
                 >
                   <ToggleButton
                     value="blue"
@@ -366,11 +385,12 @@ function RematchBanner({ rematch, squadSize, used, cap, onCapChange, nameOf, onU
 interface SummaryProps {
   team: Team;
   ids: string[];
+  half?: Half;
   userOf: (id: string) => PublicUser | undefined;
 }
 
 /** "Blue 5" plus how many players' main position is GK/DEF/MID/ATT. */
-function TeamSummary({ team, ids, userOf }: SummaryProps) {
+function TeamSummary({ team, ids, half, userOf }: SummaryProps) {
   const mix = new Map<Position, number>();
   ids.forEach((id) => {
     const main = userOf(id)?.positions[0];
@@ -389,7 +409,7 @@ function TeamSummary({ team, ids, userOf }: SummaryProps) {
       }}
     >
       <Typography variant="subtitle2">
-        {blue ? 'Blue' : 'White'} · {ids.length}
+        {blue ? 'Blue' : 'White'} · {spotCount(ids, half)}
       </Typography>
       <Stack direction="row" spacing={1} sx={{ mt: 0.5, flexWrap: 'wrap', minHeight: 22 }}>
         {POSITION_ORDER.filter((p) => mix.has(p)).map((p) => (

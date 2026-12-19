@@ -112,6 +112,8 @@ export interface Game {
   team1: string[];
   /** White */
   team2: string[];
+  /** Half games: [a, b] swap with each other and share one spot, [a] plays half with no swap */
+  half?: string[][];
   score: Score | null;
   createdBy: string;
   createdAt: string;
@@ -146,6 +148,8 @@ export interface GameInput {
   players: string[];
   team1: string[];
   team2: string[];
+  /** Omitted keeps the saved half games */
+  half?: string[][];
   score: Score | null;
   /** Earlier game these teams repeat (Rematch); null clears it, omitted keeps it */
   rematchOf?: string | null;
