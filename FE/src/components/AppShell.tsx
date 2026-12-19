@@ -19,6 +19,7 @@ import { Link as RouterLink, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../context/AuthContext';
 import { glass, HAIRLINE } from '../theme';
 import { ChangePasswordDialog } from './ChangePasswordDialog';
+import { ConfirmLogout } from './ConfirmLogout';
 
 /** Pages without their own tab; they live under Me */
 const UNDER_ME = ['/directory', '/polls'];
@@ -54,11 +55,15 @@ export function AppShell() {
           {user && (
             <>
               <Typography sx={{ display: { xs: 'none', md: 'block' } }}>{user.name}</Typography>
-              <Tooltip title="Log out">
-                <IconButton color="inherit" onClick={() => void logout()}>
-                  <LogoutIcon />
-                </IconButton>
-              </Tooltip>
+              <ConfirmLogout onConfirm={logout}>
+                {(ask) => (
+                  <Tooltip title="Log out">
+                    <IconButton color="inherit" onClick={ask}>
+                      <LogoutIcon />
+                    </IconButton>
+                  </Tooltip>
+                )}
+              </ConfirmLogout>
             </>
           )}
         </Toolbar>
