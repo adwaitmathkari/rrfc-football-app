@@ -70,6 +70,8 @@ caps-style overlines in secondary text.
 
 One floating tab bar (Home, Games, Stats, Me) on every screen size: a frosted pill 12px above the
 bottom edge (plus the phone's safe area), max 440px wide. The current tab gets a soft navy tint.
+On phones it shrinks to icons only while scrolling down, and expands after a short scroll up, near the
+top, or on a new page. All four icons stay visible and tappable (44px) when small.
 Pages under Me (Directory, Polls) keep Me highlighted and show a "← Me" link. Page content keeps
 enough bottom padding to scroll clear of the bar.
 
