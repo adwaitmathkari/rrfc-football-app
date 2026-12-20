@@ -2,6 +2,7 @@ import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import ReplayIcon from '@mui/icons-material/Replay';
 import ShuffleIcon from '@mui/icons-material/Shuffle';
+import TuneIcon from '@mui/icons-material/Tune';
 import {
   Alert,
   Box,
@@ -25,13 +26,14 @@ import { useMemo, useState } from 'react';
 import { api } from '../api/endpoints';
 import type { Game, Position, PublicUser } from '../api/types';
 import { useLoad } from '../hooks/useLoad';
-import { averageRating, DEFAULT_RATING, placeNewcomers, type Player, suggestTeams } from '../utils/balance';
+import { averageRating, DEFAULT_RATING } from '../utils/balance';
 import { errorMessage, formatDate, type Outcome, type Team, teamsComplete } from '../utils/format';
 import { type Half, shareOf, spotCount, spotsOf } from '../utils/half';
 import { DEFAULT_CAP, findRematch, MAX_CAP, type Rematch } from '../utils/rematch';
 import { FormGuide } from './FormGuide';
 import { AutoTeamsInfoDialog } from './RatingInfoDialog';
 import { WHITE_TEAM_SX } from './TeamChip';
+import { TeamSettingsDialog } from './TeamSettingsDialog';
 import { POSITION_ORDER, PositionBadges, PositionDot } from './PositionBadges';
 
 interface Props {
@@ -69,7 +71,9 @@ export function TeamPickerDialog({ game, userOf, form, past, rematchCap, onSetti
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [suggested, setSuggested] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
   const [info, setInfo] = useState(false);
+  const [tuning, setTuning] = useState(false);
   // Base ratings from the admins; anyone not rated yet (or if they can't load) counts as 6
   const ratings = useLoad(api.ratings);
   const baseOf = (id: string) => ratings.data?.[id]?.base ?? DEFAULT_RATING;
@@ -102,13 +106,11 @@ export function TeamPickerDialog({ game, userOf, form, past, rematchCap, onSetti
   const team2 = squad.filter((id) => choice[id] === 'white');
   const unassigned = squad.length - team1.length - team2.length;
   const complete = teamsComplete({ players: squad, team1, team2 });
-  // Players the app can't look up still get a team, counted as average
-  const asPlayers = (ids: string[]): Player[] =>
-    ids.map((id) => ({ id, positions: userOf(id)?.positions ?? [], rating: baseOf(id), share: shareOf(id, game.half) }));
+  const averageOf = (ids: string[]) => averageRating(ids.map((id) => ({ rating: baseOf(id), share: shareOf(id, game.half) })));
   // One row per spot: two players who swap are picked together
   const spots = spotsOf(squad, game.half);
-  const blueAvg = averageRating(asPlayers(team1));
-  const whiteAvg = averageRating(asPlayers(team2));
+  const blueAvg = averageOf(team1);
+  const whiteAvg = averageOf(team2);
 
   const setTeams = ({ blue, white }: { blue: string[]; white: string[] }) => {
     const next: Record<string, Choice> = {};
@@ -118,24 +120,31 @@ export function TeamPickerDialog({ game, userOf, form, past, rematchCap, onSetti
     setChoice(next);
   };
 
-  /** Fill both teams fairly; pressing again gives a different fair split. */
-  const suggest = () => {
-    setTeams(suggestTeams(spots.map(asPlayers), { blue: team1, white: team2 }));
+  /** The server works the teams out, by the group's settings. True if it worked. */
+  const askForTeams = async (current: { blue: string[]; white: string[] }, keep = false): Promise<boolean> => {
+    setSuggesting(true);
+    setError(null);
+    try {
+      setTeams(await api.suggestTeams(game.id, current, keep));
+      return true;
+    } catch (err) {
+      setError(errorMessage(err));
+      return false;
+    } finally {
+      setSuggesting(false);
+    }
+  };
+
+  /** Fill both teams fairly; pressing again gives the next fair split. */
+  const suggest = async () => {
+    if (!(await askForTeams({ blue: team1, white: team2 }))) return;
     setSuggested(true);
     setRematchUsed(false);
   };
 
   /** Same sides as last time; anyone new goes wherever keeps it fairest. */
-  const applyRematch = (r: Rematch) => {
-    // Two who swap go where they were; if they were on different sides, they're placed like anyone new
-    const side = (spot: string[]) => {
-      const blue = spot.some((id) => r.blue.includes(id));
-      const white = spot.some((id) => r.white.includes(id));
-      return blue === white ? 'new' : blue ? 'blue' : 'white';
-    };
-    const on = (s: string) => spots.filter((spot) => side(spot) === s);
-    setTeams(placeNewcomers(asPlayers(on('blue').flat()), asPlayers(on('white').flat()), on('new').map(asPlayers)));
-    setRematchUsed(true);
+  const applyRematch = async (r: Rematch) => {
+    if (await askForTeams({ blue: r.blue, white: r.white }, true)) setRematchUsed(true);
   };
 
   const problems: string[] = [];
@@ -169,7 +178,7 @@ export function TeamPickerDialog({ game, userOf, form, past, rematchCap, onSetti
             cap={cap}
             onCapChange={changeCap}
             nameOf={(id) => userOf(id)?.name ?? 'A new player'}
-            onUse={() => rematch && applyRematch(rematch)}
+            onUse={() => rematch && void applyRematch(rematch)}
           />
         )}
         <Stack direction="row" spacing={1}>
@@ -183,28 +192,33 @@ export function TeamPickerDialog({ game, userOf, form, past, rematchCap, onSetti
             </Typography>
             {team1.length > 0 && team2.length > 0 && (
               <Typography variant="caption" color="text.secondary" title="Average base rating">
-                Avg rating: Blue {blueAvg.toFixed(1)} · White {whiteAvg.toFixed(1)}
+                Avg: Blue {blueAvg.toFixed(1)} · White {whiteAvg.toFixed(1)}
               </Typography>
             )}
           </Box>
           {!game.score && squad.length >= 2 && (
             <Stack direction="row" sx={{ alignItems: 'center', flexShrink: 0 }}>
-            <IconButton size="small" onClick={() => setInfo(true)} aria-label="How teams are suggested">
-              <InfoOutlinedIcon fontSize="small" />
-            </IconButton>
-            <Button
-              size="small"
-              variant={suggested ? 'outlined' : 'contained'}
-              color="secondary"
-              startIcon={suggested ? <ShuffleIcon /> : <AutoAwesomeIcon />}
-              onClick={suggest}
-              sx={{ flexShrink: 0 }}
-            >
-              {suggested ? 'Shuffle' : 'Suggest teams'}
-            </Button>
+              <IconButton size="small" onClick={() => setInfo(true)} aria-label="How teams are suggested">
+                <InfoOutlinedIcon fontSize="small" />
+              </IconButton>
+              <IconButton size="small" onClick={() => setTuning(true)} aria-label="Team suggestion settings" sx={{ mr: 0.5 }}>
+                <TuneIcon fontSize="small" />
+              </IconButton>
+              <Button
+                size="small"
+                variant={suggested ? 'outlined' : 'contained'}
+                color="secondary"
+                startIcon={suggested ? <ShuffleIcon /> : <AutoAwesomeIcon />}
+                onClick={() => void suggest()}
+                disabled={suggesting}
+                sx={{ flexShrink: 0 }}
+              >
+                {suggested ? 'Shuffle' : 'Suggest teams'}
+              </Button>
             </Stack>
           )}
           {info && <AutoTeamsInfoDialog onClose={() => setInfo(false)} />}
+          {tuning && <TeamSettingsDialog onClose={() => setTuning(false)} />}
         </Stack>
       </Box>
       <DialogContent sx={{ pt: 1.5 }}>
@@ -287,7 +301,7 @@ export function TeamPickerDialog({ game, userOf, form, past, rematchCap, onSetti
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
-        <Button variant="contained" onClick={save} disabled={saving || problems.length > 0}>
+        <Button variant="contained" onClick={save} disabled={saving || suggesting || problems.length > 0}>
           Save teams
         </Button>
       </DialogActions>

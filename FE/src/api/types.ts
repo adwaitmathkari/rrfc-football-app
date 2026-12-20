@@ -159,10 +159,24 @@ export interface GameInput {
   updatedAt?: string;
 }
 
+/** What suggested teams weigh up */
+export type TeamElement = 'skill' | 'position' | 'stamina' | 'form' | 'cohesion';
+
+export interface TeamSettings {
+  /** Adds up to 100 */
+  weights: Record<TeamElement, number>;
+  /** Breaks ties, most important first */
+  priority: TeamElement[];
+  /** Games together before a pair's record counts (3–10) */
+  cohesionMin: number;
+}
+
 /** Group-wide settings; admins change them */
 export interface GroupSettings {
   /** Rematch is offered when at most this many players differ from an earlier game (0–4) */
   rematchCap: number;
+  /** Only sent to those who can change it */
+  teams?: TeamSettings & { defaults: TeamSettings; saved: { by: string; at: string } | null };
 }
 
 export type EntryKind = 'turf' | 'medical';
