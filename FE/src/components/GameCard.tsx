@@ -1,3 +1,4 @@
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import EditIcon from '@mui/icons-material/Edit';
 import GroupsIcon from '@mui/icons-material/Groups';
 import PlaceIcon from '@mui/icons-material/Place';
@@ -37,9 +38,22 @@ interface Props {
   highlighted?: boolean;
   onEdit?: () => void;
   onPickTeams?: () => void;
+  /** For members, who can try out teams but not save them */
+  onSuggestTeams?: () => void;
+  canSeeLineup?: boolean;
 }
 
-export function GameCard({ game, nameOf, userOf, turf, highlighted = false, onEdit, onPickTeams }: Props) {
+export function GameCard({
+  game,
+  nameOf,
+  userOf,
+  turf,
+  highlighted = false,
+  onEdit,
+  onPickTeams,
+  onSuggestTeams,
+  canSeeLineup = true,
+}: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const teamsPicked = teamsComplete(game);
   const unassigned = game.players.filter((id) => !game.team1.includes(id) && !game.team2.includes(id));
@@ -88,7 +102,7 @@ export function GameCard({ game, nameOf, userOf, turf, highlighted = false, onEd
                   shareToWhatsApp(gameShareText(game, nameOf, turf))
                 }
               />
-              {teamsPicked && <CardAction label="Lineup" icon={<StadiumIcon />} onClick={() => setLineup(true)} />}
+              {teamsPicked && canSeeLineup && <CardAction label="Lineup" icon={<StadiumIcon />} onClick={() => setLineup(true)} />}
               {onPickTeams && <CardAction label="Teams" icon={<GroupsIcon />} onClick={onPickTeams} />}
               {onEdit && <CardAction label="Edit" icon={<EditIcon />} onClick={onEdit} />}
             </Stack>
@@ -135,6 +149,11 @@ export function GameCard({ game, nameOf, userOf, turf, highlighted = false, onEd
                 {onPickTeams && (
                   <Button size="small" variant="contained" startIcon={<GroupsIcon />} onClick={onPickTeams}>
                     Pick teams
+                  </Button>
+                )}
+                {onSuggestTeams && (
+                  <Button size="small" variant="outlined" startIcon={<AutoAwesomeIcon />} onClick={onSuggestTeams}>
+                    Suggest teams
                   </Button>
                 )}
               </Stack>

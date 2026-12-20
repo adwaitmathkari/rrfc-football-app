@@ -11,7 +11,7 @@ import { TeamPickerDialog } from '../components/TeamPickerDialog';
 import { recentForm } from '../utils/form';
 import { useAuth } from '../context/AuthContext';
 import { useLoad, useUsers } from '../hooks/useLoad';
-import { isAdmin } from '../utils/roles';
+import { can, isAdmin } from '../utils/roles';
 
 const loadUpcoming = () => api.games('upcoming');
 const loadPast = () => api.games('past');
@@ -62,6 +62,8 @@ export function GamesPage() {
             highlighted={game.id === gameId}
             onEdit={canManage ? () => setEditing({ game }) : undefined}
             onPickTeams={canManage ? () => setPickingTeams(game) : undefined}
+            onSuggestTeams={!canManage && !game.score && can(user, 'suggestTeams') ? () => setPickingTeams(game) : undefined}
+            canSeeLineup={can(user, 'lineup')}
           />
         ))}
       </Stack>

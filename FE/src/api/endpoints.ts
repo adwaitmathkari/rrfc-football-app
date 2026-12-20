@@ -20,6 +20,7 @@ import type {
   RegisterInput,
   Session,
   User,
+  Visibility,
 } from './types';
 
 const id = (value: string) => encodeURIComponent(value);
@@ -29,6 +30,7 @@ export const api = {
   login: (email: string, password: string) => request<Session>('POST', '/api/auth/login', { email, password }),
   logout: () => request<void>('POST', '/api/auth/logout'),
 
+  me: () => request<User>('GET', '/api/users/me'),
   updateMe: (changes: { name?: string; positions?: Position[]; stamina?: number | null; statsColumns?: StatsColumn[] }) => request<User>('PATCH', '/api/users/me', changes),
   changePassword: (currentPassword: string, newPassword: string) =>
     request<void>('POST', '/api/users/me/password', { currentPassword, newPassword }),
@@ -59,7 +61,7 @@ export const api = {
   suggestTeams: (gameId: string, current: { blue: string[]; white: string[] }, keep = false) =>
     request<{ blue: string[]; white: string[] }>('POST', `/api/games/${id(gameId)}/suggest-teams`, { ...current, keep }),
   settings: () => request<GroupSettings>('GET', '/api/settings'),
-  updateSettings: (changes: { rematchCap?: number; teams?: TeamSettings }) => request<GroupSettings>('PUT', '/api/settings', changes),
+  updateSettings: (changes: { rematchCap?: number; teams?: TeamSettings; visibility?: Visibility }) => request<GroupSettings>('PUT', '/api/settings', changes),
   deleteGame: (gameId: string) => request<void>('DELETE', `/api/games/${id(gameId)}`),
 
   clubCatalog: () => request<ClubCatalog>('GET', '/api/clubs'),

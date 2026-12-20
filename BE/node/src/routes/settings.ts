@@ -1,20 +1,27 @@
 import { Router } from 'express';
-import { currentUser, isAdminRole, requireAdmin } from '../auth/middleware.js';
+import { currentUser, requireAdmin } from '../auth/middleware.js';
+import { HttpError } from '../errors.js';
+import { requireFeature } from '../me.js';
 import { type GroupSettings, getSettings, updateSettings } from '../repositories/settings.js';
 import { findUserById, type Role } from '../repositories/users.js';
 import { DEFAULT_TEAM_SETTINGS } from '../teams.js';
 import { nowIso } from '../time.js';
 import { settingsSchema } from '../validation.js';
+import { DEFAULT_VISIBILITY, featuresFor } from '../visibility.js';
 
-/** Group-wide settings: admins change them; everyone else only needs the rematch limit. */
+/** Group-wide settings. Everyone gets the rematch limit; the rest goes only to those who can change it. */
 export const settingsRouter = Router();
 
 async function toSettingsDto(s: GroupSettings, role: Role) {
-  if (!isAdminRole(role)) return { rematchCap: s.rematchCap };
+  const base = {
+    rematchCap: s.rematchCap,
+    ...(role === 'superadmin' && { visibility: s.visibility, visibilityDefaults: DEFAULT_VISIBILITY }),
+  };
+  if (!featuresFor(s.visibility, role).teamWeights) return base;
   const { savedBy, savedAt, ...teams } = s.teams;
   const by = savedBy ? await findUserById(savedBy) : undefined;
   return {
-    rematchCap: s.rematchCap,
+    ...base,
     teams: { ...teams, defaults: DEFAULT_TEAM_SETTINGS, saved: savedAt ? { by: by?.name ?? 'An admin', at: savedAt } : null },
   };
 }
@@ -26,6 +33,8 @@ settingsRouter.get('/', async (req, res) => {
 settingsRouter.put('/', requireAdmin, async (req, res) => {
   const { userId, role } = currentUser(req);
   const { teams, ...changes } = settingsSchema.parse(req.body);
+  if (changes.visibility && role !== 'superadmin') throw new HttpError(403, 'Super admin access required');
+  if (teams) await requireFeature(role, 'teamWeights');
   const saved = await updateSettings(
     { ...changes, ...(teams && { teams: { ...teams, savedBy: userId, savedAt: nowIso() } }) },
     userId,

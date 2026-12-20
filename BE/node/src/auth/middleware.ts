@@ -1,6 +1,9 @@
 import type { Request, RequestHandler } from 'express';
 import { HttpError } from '../errors.js';
+import { isAdminRole } from './roles.js';
 import { type AuthClaims, verifyToken } from './tokens.js';
+
+export { isAdminRole };
 
 declare global {
   namespace Express {
@@ -16,8 +19,6 @@ export const requireAuth: RequestHandler = (req, _res, next) => {
   req.auth = verifyToken(header.slice('Bearer '.length), 'access');
   next();
 };
-
-export const isAdminRole = (role: string | undefined): boolean => role === 'admin' || role === 'superadmin';
 
 export const requireAdmin: RequestHandler = (req, _res, next) => {
   if (!isAdminRole(req.auth?.role)) throw new HttpError(403, 'Admin access required');

@@ -5,6 +5,7 @@ import { listEntries } from '../repositories/directory.js';
 import { listGames } from '../repositories/games.js';
 import { listTasks } from '../repositories/tasks.js';
 import { addSkippedTask, findUserById, listUsers } from '../repositories/users.js';
+import { getFeatures } from '../me.js';
 import { computeRatings } from '../ratings.js';
 import { closeAllTasks, closeTask, keepTask, openRateTasks, rateTask, skipTask, tidyTasks } from '../tasks.js';
 import { taskRatingSchema } from '../validation.js';
@@ -24,12 +25,13 @@ tasksRouter.use(requireAdmin);
 tasksRouter.get('/', async (req, res) => {
   const me = currentUser(req).userId;
   await tidyTasks();
-  const [tasks, users, games, entries, self] = await Promise.all([
+  const [tasks, users, games, entries, self, can] = await Promise.all([
     listTasks(),
     listUsers(),
     listGames(),
     listEntries(),
     findUserById(me),
+    getFeatures(currentUser(req).role),
   ]);
   const ratings = computeRatings(users, games);
   const nameOf = (id: string) => users.find((u) => u.id === id)?.name ?? 'Someone';
@@ -42,6 +44,8 @@ tasksRouter.get('/', async (req, res) => {
     .map((t) => {
       const player = users.find((u) => u.id === t.playerId);
       const r = ratings.get(t.playerId);
+      // Ratings can be closed to admins; they can still give one
+      const seen = can.othersRating ? r : undefined;
       return {
         id: t.id,
         type: t.type,
@@ -54,15 +58,15 @@ tasksRouter.get('/', async (req, res) => {
           positions: player?.positions ?? [],
           games: r?.games ?? 0,
           last5: r?.last5 ?? [],
-          base: r?.base ?? null,
-          fromResults: r?.fromResults ?? 0,
-          form: r?.form ?? 0,
-          rating: r?.rating ?? null,
+          base: seen?.base ?? null,
+          fromResults: seen?.fromResults ?? 0,
+          form: seen?.form ?? 0,
+          rating: seen?.rating ?? null,
         },
         // Not anonymous to admins: who was asked, and what those who answered gave
         asked: [
-          ...t.answers.map((a) => ({ name: a.adminId === me ? 'You' : nameOf(a.adminId), rating: a.rating })),
-          ...t.assignees.map((id) => ({ name: id === me ? 'You' : nameOf(id), rating: null })),
+          ...t.answers.map((a) => ({ name: a.adminId === me ? 'You' : nameOf(a.adminId), answered: true, rating: can.othersRating ? a.rating : null })),
+          ...t.assignees.map((id) => ({ name: id === me ? 'You' : nameOf(id), answered: false, rating: null })),
         ],
       };
     });
@@ -124,18 +128,19 @@ tasksRouter.post('/:id/keep', async (req, res) => {
   res.status(204).end();
 });
 
-/** Everyone's rating and form (the group agreed these are visible to all). Admins also see who rated. */
+/** Ratings and form: your own and everyone else's are separate settings. Admins also see who rated. */
 export const ratingsRouter = Router();
 
 ratingsRouter.get('/', async (req, res) => {
-  const [users, games] = await Promise.all([listUsers(), listGames()]);
+  const { userId, role } = currentUser(req);
+  const [users, games, can] = await Promise.all([listUsers(), listGames(), getFeatures(role)]);
   const ratings = computeRatings(users, games);
-  const admin = isAdminRole(currentUser(req).role);
+  const admin = isAdminRole(role);
   const nameOf = (id: string) => users.find((u) => u.id === id)?.name ?? 'Someone';
   res.json(
     Object.fromEntries(
       users
-        .filter((u) => u.status !== 'deleted')
+        .filter((u) => u.status !== 'deleted' && (u.id === userId ? can.ownRating : can.othersRating))
         .map((u) => {
           const r = ratings.get(u.id)!;
           return [

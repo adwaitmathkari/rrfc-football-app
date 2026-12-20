@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { TEAM_ELEMENTS } from './teams.js';
+import { AUDIENCES } from './visibility.js';
 
 const passwordSchema = z.string().min(8, 'must be at least 8 characters').max(72, 'must be at most 72 characters');
 
@@ -36,7 +37,7 @@ const positionsSchema = z
 const staminaSchema = z.number().int().min(1).max(10).nullable();
 
 /** Optional columns on the Stats table; the order on screen is fixed. */
-export const STATS_COLUMNS = ['positions', 'rating', 'form', 'last5', 'record', 'motm'] as const;
+export const STATS_COLUMNS = ['positions', 'rating', 'form', 'stamina', 'last5', 'record', 'motm'] as const;
 
 export const updateProfileSchema = z
   .object({
@@ -96,8 +97,26 @@ const teamSettingsSchema = z.object({
   cohesionMin: z.number().int().min(3).max(10),
 });
 
+const audience = z.enum(AUDIENCES);
+const visibilitySchema = z.object({
+  ownRating: audience,
+  othersRating: audience,
+  ownStamina: audience,
+  othersStamina: audience,
+  teammates: audience,
+  lineup: audience,
+  motmResults: audience,
+  suggestTeams: audience,
+  // A group-wide setting, so never open to members
+  teamWeights: z.enum(['admins', 'superadmin']),
+});
+
 export const settingsSchema = z
-  .object({ rematchCap: z.number().int().min(0).max(MAX_REMATCH_CAP).optional(), teams: teamSettingsSchema.optional() })
+  .object({
+    rematchCap: z.number().int().min(0).max(MAX_REMATCH_CAP).optional(),
+    teams: teamSettingsSchema.optional(),
+    visibility: visibilitySchema.optional(),
+  })
   .refine((s) => Object.values(s).some((v) => v !== undefined), 'nothing to change');
 
 /** The teams on screen. `keep`: leave them as they are and only place whoever isn't on one (a rematch). */

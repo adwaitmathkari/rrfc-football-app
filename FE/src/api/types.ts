@@ -2,13 +2,27 @@ export type Role = 'user' | 'admin' | 'superadmin';
 export type UserStatus = 'active' | 'inactive' | 'deleted';
 export type Position = 'GK' | 'DEF' | 'MID' | 'ATT';
 /** Optional Stats table columns */
-export type StatsColumn = 'positions' | 'rating' | 'form' | 'last5' | 'record' | 'motm';
+export type StatsColumn = 'positions' | 'rating' | 'form' | 'stamina' | 'last5' | 'record' | 'motm';
 
 /** A football club someone follows (ESPN team ID) */
 export interface FavouriteClub {
   id: string;
   name: string;
 }
+
+/** Features the super admin opens or closes per kind of member */
+export type Feature =
+  | 'ownRating'
+  | 'othersRating'
+  | 'ownStamina'
+  | 'othersStamina'
+  | 'teammates'
+  | 'lineup'
+  | 'motmResults'
+  | 'suggestTeams'
+  | 'teamWeights';
+export type Audience = 'everyone' | 'admins' | 'superadmin';
+export type Visibility = Record<Feature, Audience>;
 
 export interface User {
   id: string;
@@ -23,8 +37,10 @@ export interface User {
   guest: boolean;
   /** Positions the player plays, most preferred first */
   positions: Position[];
-  /** 1–10; null until set. Only the player and admins see it. */
+  /** 1–10; null until set, or if you may not see it */
   stamina: number | null;
+  /** Your own account only: what you may see and use. Check it with can() */
+  can?: Record<Feature, boolean>;
   /** Stats columns this user switched on; null = the defaults for their role */
   statsColumns: StatsColumn[] | null;
   /** Football clubs whose fixtures the user follows */
@@ -43,6 +59,8 @@ export interface PublicUser {
   status: UserStatus;
   guest: boolean;
   positions: Position[];
+  /** Missing if you may not see it, null if not set */
+  stamina?: number | null;
   wins: number;
   losses: number;
   draws: number;
@@ -177,6 +195,9 @@ export interface GroupSettings {
   rematchCap: number;
   /** Only sent to those who can change it */
   teams?: TeamSettings & { defaults: TeamSettings; saved: { by: string; at: string } | null };
+  /** Super admin only */
+  visibility?: Visibility;
+  visibilityDefaults?: Visibility;
 }
 
 export type EntryKind = 'turf' | 'medical';
@@ -304,7 +325,7 @@ export interface PlayerTask {
     form: number;
     rating: number | null;
   };
-  asked: { name: string; rating: number | null }[];
+  asked: { name: string; answered: boolean; rating: number | null }[];
 }
 
 export interface TurfTask {
