@@ -1,5 +1,6 @@
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
-import BalanceIcon from '@mui/icons-material/Balance';
+import DirectionsRunIcon from '@mui/icons-material/DirectionsRun';
+import GroupsIcon from '@mui/icons-material/Groups';
 import ShowChartIcon from '@mui/icons-material/ShowChart';
 import ShuffleIcon from '@mui/icons-material/Shuffle';
 import SportsHandballIcon from '@mui/icons-material/SportsHandball';
@@ -49,7 +50,7 @@ export function RatingInfoDialog({ onClose }: { onClose: () => void }) {
         </Box>
 
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', textAlign: 'center', mt: 2 }}>
-          Results can take a rating anywhere from 1 to 10. For now, suggested teams use the base only.
+          Results can take a rating anywhere from 1 to 10.
         </Typography>
       </DialogContent>
       <DialogActions>
@@ -73,28 +74,34 @@ export function AutoTeamsInfoDialog({ onClose }: { onClose: () => void }) {
           How teams are suggested
         </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 2 }}>
-          The app tries thousands of splits and keeps the fairest few.
+          The app tries thousands of splits and keeps the ones that are most even on five things. Admins decide how much
+          each one counts.
         </Typography>
         <Stack spacing={1.5}>
-          <Point icon={<StarIcon fontSize="small" />} title="Ratings">
-            Each team's base ratings (the admins' rating, moved by results since) add up to about the same.
-            Players not rated yet count as 6.
+          <Point icon={<StarIcon fontSize="small" />} title="Skill">
+            Base ratings add up to about the same. Not rated yet counts as 6.
           </Point>
-          <Point icon={<SportsHandballIcon fontSize="small" />} title="Keepers">
-            With two keepers in the squad, each team gets one.
+          <Point icon={<SportsHandballIcon fontSize="small" />} title="Position">
+            Main positions are spread evenly. With two keepers, each team always gets one.
           </Point>
-          <Point icon={<BalanceIcon fontSize="small" />} title="Positions">
-            Main positions (defence, midfield, attack) are spread evenly.
+          <Point icon={<DirectionsRunIcon fontSize="small" />} title="Stamina">
+            Both teams can run about as much. Not set counts as the squad's average.
+          </Point>
+          <Point icon={<ShowChartIcon fontSize="small" />} title="Form">
+            Players on a good run aren't all on one side.
+          </Point>
+          <Point icon={<GroupsIcon fontSize="small" />} title="Cohesion">
+            How often pairs win when they're on the same team, once they've played enough games together.
           </Point>
           <Point icon={<ShuffleIcon fontSize="small" />} title="Shuffle">
-            Gives another split that's just as fair.
+            Gives the next split that's about as fair.
           </Point>
           <Point icon={<SwapHorizIcon fontSize="small" />} title="Half games">
             Two players who swap stay on the same team and count as one, at their average rating.
           </Point>
         </Stack>
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', textAlign: 'center', mt: 2 }}>
-          With an odd number, the bigger team gets a lower average. Form isn't used yet.
+          With an odd number, the bigger team gets a lower average.
         </Typography>
       </DialogContent>
       <DialogActions>

@@ -16,9 +16,12 @@ import {
   toMotmDto,
   updateMotmVoters,
 } from '../repositories/motm.js';
-import { type User, findUsersByIds } from '../repositories/users.js';
+import { getSettings } from '../repositories/settings.js';
+import { type User, findUsersByIds, listUsers } from '../repositories/users.js';
+import { computeRatings } from '../ratings.js';
+import { placeNewcomers, suggestTeams } from '../teams.js';
 import { gameEndsAt, gameStartsAt, nowIso } from '../time.js';
-import { type GameInput, gameSchema, motmVoteSchema, onDifferentTeams } from '../validation.js';
+import { type GameInput, gameSchema, motmVoteSchema, onDifferentTeams, suggestTeamsSchema } from '../validation.js';
 import { checkReturning } from '../tasks.js';
 
 export const gamesRouter = Router();
@@ -188,6 +191,27 @@ gamesRouter.delete('/:id', requireAdmin, async (req, res) => {
   });
   await deleteMotmVote(game.id).catch((err) => console.error('Could not delete the MOTM vote for game', game.id, err));
   res.status(204).end();
+});
+
+/**
+ * Fair teams for a game's squad, by the group's settings. Nothing is saved. Worked out here and not in
+ * the app, so ratings and stamina never have to be sent to someone who may not see them.
+ */
+gamesRouter.post('/:id/suggest-teams', requireAdmin, async (req, res) => {
+  const { keep, ...current } = suggestTeamsSchema.parse(req.body ?? {});
+  const [games, users, settings] = await Promise.all([listGames(), listUsers(), getSettings()]);
+  const game = games.find((g) => g.id === String(req.params.id));
+  if (!game) throw new HttpError(404, 'Game not found');
+  if (hasScore(game)) throw new HttpError(400, 'This game has already been played');
+  const input = { game, users, ratings: computeRatings(users, games), games, settings: settings.teams };
+  if (!keep) {
+    res.json(suggestTeams(input, current));
+    return;
+  }
+  const placed = [...current.blue, ...current.white];
+  if (new Set(placed).size !== placed.length) throw new HttpError(400, 'A player can only be on one team');
+  if (game.players.filter((id) => !placed.includes(id)).length > 10) throw new HttpError(400, 'Too many players to place');
+  res.json(placeNewcomers(input, current));
 });
 
 /** Anonymous Man of the Match vote: squad members only, one vote each, not for yourself, within 24 hours. */

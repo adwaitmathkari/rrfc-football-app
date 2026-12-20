@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { TEAM_ELEMENTS } from './teams.js';
 
 const passwordSchema = z.string().min(8, 'must be at least 8 characters').max(72, 'must be at most 72 characters');
 
@@ -84,9 +85,27 @@ export const createPollSchema = z.object({
 });
 
 export const MAX_REMATCH_CAP = 4;
+const weight = z.number().int().min(0).max(100);
+const teamSettingsSchema = z.object({
+  weights: z
+    .object({ skill: weight, position: weight, stamina: weight, form: weight, cohesion: weight })
+    .refine((w) => Object.values(w).reduce((a, b) => a + b, 0) === 100, 'must add up to 100'),
+  priority: z
+    .array(z.enum(TEAM_ELEMENTS))
+    .refine((p) => p.length === TEAM_ELEMENTS.length && new Set(p).size === p.length, 'must list every element once'),
+  cohesionMin: z.number().int().min(3).max(10),
+});
+
 export const settingsSchema = z
-  .object({ rematchCap: z.number().int().min(0).max(MAX_REMATCH_CAP).optional() })
-  .refine((s) => s.rematchCap !== undefined, 'nothing to change');
+  .object({ rematchCap: z.number().int().min(0).max(MAX_REMATCH_CAP).optional(), teams: teamSettingsSchema.optional() })
+  .refine((s) => Object.values(s).some((v) => v !== undefined), 'nothing to change');
+
+/** The teams on screen. `keep`: leave them as they are and only place whoever isn't on one (a rematch). */
+export const suggestTeamsSchema = z.object({
+  blue: z.array(z.string().min(1).max(64)).max(40).default([]),
+  white: z.array(z.string().min(1).max(64)).max(40).default([]),
+  keep: z.boolean().default(false),
+});
 
 export const voteSchema = z.object({ optionId: z.string().min(1).max(64) });
 export const motmVoteSchema = z.object({ playerId: z.string().min(1).max(64) });

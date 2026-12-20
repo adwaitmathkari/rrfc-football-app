@@ -1,14 +1,17 @@
 import { GetCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { db, tables } from '../db.js';
+import { DEFAULT_TEAM_SETTINGS, type TeamSettings } from '../teams.js';
 import { nowIso } from '../time.js';
 
 /** Group-wide settings that admins change; one item in the settings table. */
 export interface GroupSettings {
   /** Rematch is offered when at most this many players differ from an earlier game (0–4) */
   rematchCap: number;
+  /** How teams are suggested, and who saved that last (absent until an admin changes it) */
+  teams: TeamSettings & { savedBy?: string; savedAt?: string };
 }
 
-export const DEFAULT_SETTINGS: GroupSettings = { rematchCap: 2 };
+export const DEFAULT_SETTINGS: GroupSettings = { rematchCap: 2, teams: DEFAULT_TEAM_SETTINGS };
 const KEY = { id: 'group' };
 
 /** Never fails: if the table is missing or a read fails, the defaults apply. */
@@ -36,5 +39,3 @@ export async function updateSettings(changes: Partial<GroupSettings>, userId: st
   );
   return { ...DEFAULT_SETTINGS, ...(res.Attributes as Partial<GroupSettings>) };
 }
-
-export const toSettingsDto = (s: GroupSettings) => ({ rematchCap: s.rematchCap });

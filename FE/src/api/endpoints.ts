@@ -13,6 +13,7 @@ import type {
   Poll,
   Ratings,
   StatsColumn,
+  TeamSettings,
   Tasks,
   Position,
   PublicUser,
@@ -54,8 +55,11 @@ export const api = {
   games: (status: 'upcoming' | 'past') => request<Game[]>('GET', `/api/games?status=${status}`),
   createGame: (input: GameInput) => request<Game>('POST', '/api/games', input),
   updateGame: (gameId: string, input: GameInput) => request<Game>('PUT', `/api/games/${id(gameId)}`, input),
+  /** Nothing is saved. `keep` leaves the given teams as they are and only places whoever isn't on one. */
+  suggestTeams: (gameId: string, current: { blue: string[]; white: string[] }, keep = false) =>
+    request<{ blue: string[]; white: string[] }>('POST', `/api/games/${id(gameId)}/suggest-teams`, { ...current, keep }),
   settings: () => request<GroupSettings>('GET', '/api/settings'),
-  updateSettings: (changes: Partial<GroupSettings>) => request<GroupSettings>('PUT', '/api/settings', changes),
+  updateSettings: (changes: { rematchCap?: number; teams?: TeamSettings }) => request<GroupSettings>('PUT', '/api/settings', changes),
   deleteGame: (gameId: string) => request<void>('DELETE', `/api/games/${id(gameId)}`),
 
   clubCatalog: () => request<ClubCatalog>('GET', '/api/clubs'),
