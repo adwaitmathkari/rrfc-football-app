@@ -28,7 +28,7 @@ export const api = {
   login: (email: string, password: string) => request<Session>('POST', '/api/auth/login', { email, password }),
   logout: () => request<void>('POST', '/api/auth/logout'),
 
-  updateMe: (changes: { name?: string; positions?: Position[]; statsColumns?: StatsColumn[] }) => request<User>('PATCH', '/api/users/me', changes),
+  updateMe: (changes: { name?: string; positions?: Position[]; stamina?: number | null; statsColumns?: StatsColumn[] }) => request<User>('PATCH', '/api/users/me', changes),
   changePassword: (currentPassword: string, newPassword: string) =>
     request<void>('POST', '/api/users/me/password', { currentPassword, newPassword }),
   myGames: () => request<Game[]>('GET', '/api/users/me/games'),
@@ -40,6 +40,8 @@ export const api = {
     request<User>('PUT', `/api/admin/users/${id(userId)}/role`, { role }),
   setPositions: (userId: string, positions: Position[]) =>
     request<User>('PUT', `/api/admin/users/${id(userId)}/positions`, { positions }),
+  setStamina: (userId: string, stamina: number | null) =>
+    request<User>('PUT', `/api/admin/users/${id(userId)}/stamina`, { stamina }),
   deleteUser: (userId: string) => request<void>('DELETE', `/api/admin/users/${id(userId)}`),
   resetPassword: (userId: string) =>
     request<{ temporaryPassword: string }>('POST', `/api/admin/users/${id(userId)}/reset-password`),

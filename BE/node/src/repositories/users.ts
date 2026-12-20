@@ -31,6 +31,8 @@ export interface User {
   guest?: boolean;
   /** Most preferred first; absent for users who haven't set any */
   positions?: Position[];
+  /** How long they can keep running, 1–10: set by the player or an admin. Absent until set. */
+  stamina?: number;
   /** Football clubs whose fixtures the user follows (ESPN team IDs) */
   clubs?: FavouriteClub[];
   wins: number;
@@ -149,7 +151,7 @@ export async function createUser(user: User): Promise<void> {
 
 export async function updateProfile(
   id: string,
-  changes: { name?: string; positions?: Position[]; statsColumns?: string[] },
+  changes: { name?: string; positions?: Position[]; stamina?: number | null; statsColumns?: string[] },
 ): Promise<User> {
   const sets = ['updatedAt = :now'];
   const names: Record<string, string> = {};
@@ -163,6 +165,10 @@ export async function updateProfile(
     sets.push('positions = :positions');
     values[':positions'] = changes.positions;
   }
+  if (changes.stamina != null) {
+    sets.push('stamina = :stamina');
+    values[':stamina'] = changes.stamina;
+  }
   if (changes.statsColumns !== undefined) {
     sets.push('statsColumns = :columns');
     values[':columns'] = changes.statsColumns;
@@ -171,7 +177,8 @@ export async function updateProfile(
     new UpdateCommand({
       TableName: tables.users,
       Key: { id },
-      UpdateExpression: `SET ${sets.join(', ')}`,
+      // null clears it
+      UpdateExpression: `SET ${sets.join(', ')}${changes.stamina === null ? ' REMOVE stamina' : ''}`,
       ConditionExpression: 'attribute_exists(id)',
       ...(Object.keys(names).length > 0 && { ExpressionAttributeNames: names }),
       ExpressionAttributeValues: values,
@@ -245,6 +252,7 @@ export const toSelfDto = (u: User) => ({
   status: u.status,
   guest: u.guest ?? false,
   positions: u.positions ?? [],
+  stamina: u.stamina ?? null,
   clubs: u.clubs ?? [],
   statsColumns: u.statsColumns ?? null,
   wins: u.wins,
@@ -255,6 +263,7 @@ export const toSelfDto = (u: User) => ({
   updatedAt: u.updatedAt,
 });
 
+/** What every member sees about a player. Stamina is left out: only the player and admins see it. */
 export const toPublicDto = (u: User) => ({
   id: u.id,
   name: u.name,
