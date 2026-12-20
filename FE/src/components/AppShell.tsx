@@ -3,7 +3,6 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import BarChartIcon from '@mui/icons-material/BarChart';
 import EventIcon from '@mui/icons-material/Event';
 import HomeIcon from '@mui/icons-material/Home';
-import LogoutIcon from '@mui/icons-material/Logout';
 import PersonIcon from '@mui/icons-material/Person';
 import {
   AppBar,
@@ -12,10 +11,8 @@ import {
   Button,
   ButtonBase,
   Container,
-  IconButton,
   type Theme,
   Toolbar,
-  Tooltip,
   Typography,
   useMediaQuery,
 } from '@mui/material';
@@ -27,7 +24,6 @@ import { useScrolledDown } from '../hooks/useScrolledDown';
 import { glass, HAIRLINE } from '../theme';
 import { isAdmin } from '../utils/roles';
 import { ChangePasswordDialog } from './ChangePasswordDialog';
-import { ConfirmLogout } from './ConfirmLogout';
 
 /** Pages without their own tab; they live under Me */
 const UNDER_ME = ['/directory', '/polls'];
@@ -41,7 +37,7 @@ const TABS = [
 ];
 
 export function AppShell() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { pathname } = useLocation();
   const navigationType = useNavigationType();
 
@@ -69,20 +65,7 @@ export function AppShell() {
           <Typography variant="h6" sx={{ flexGrow: 1, fontWeight: 700, letterSpacing: 1 }}>
             RRFC
           </Typography>
-          {user && (
-            <>
-              <Typography sx={{ display: { xs: 'none', md: 'block' } }}>{user.name}</Typography>
-              <ConfirmLogout onConfirm={logout}>
-                {(ask) => (
-                  <Tooltip title="Log out">
-                    <IconButton color="inherit" onClick={ask}>
-                      <LogoutIcon />
-                    </IconButton>
-                  </Tooltip>
-                )}
-              </ConfirmLogout>
-            </>
-          )}
+          {user && <Typography sx={{ display: { xs: 'none', md: 'block' } }}>{user.name}</Typography>}
         </Toolbar>
       </AppBar>
 
