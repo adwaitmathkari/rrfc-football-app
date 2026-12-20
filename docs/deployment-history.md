@@ -10,6 +10,7 @@ Times are UTC. Deploy times come from the CloudFront invalidation that `iac/scri
 
 | # | Deployed (UTC) | Commit | Confidence | What it shipped |
 | --- | --- | --- | --- | --- |
+| 6 | 2026-12-20 11:59 | `d04c034` (PR #33, `adwait/logo-routes-to-home`) | Recorded | PRs #28 to #33: deployment docs, Admin tab and player stamina, admin-tuned team suggestions (skill, position, stamina, form, cohesion), super admin controls who can see what, Me page redesign, RRFC logo goes to Home. Lambda code update only: no infrastructure or table changes (Terraform: 0 added, 1 changed, 0 destroyed). |
 | 5 | 2026-12-19 18:17 | `d4eff5a` (PR #27, `omkar/ui-polish`) | Recorded | Everything merged after the previous release: PRs #17 and #21 to #27. Player ratings and admin Tasks, stats column picker, Teammates & rivals stats, shareable lineup image, all admins rate players, half games, shrinking bottom bar, UI polish. New `tasks` DynamoDB table, with the Lambda IAM policy updated for it. |
 | 4 | 2026-12-15 18:16 | `e3f8898` (PR #16, `plain-logo-background`) | Inferred. Commit made about 2 minutes before the deploy. | Everything merged up to PR #16: WhatsApp share, positions and team picker, directory (turfs and medical), club fixtures, `CLAUDE.md`, hardening and plain logo background. Added the `directory`, `motm` and `settings` tables. |
 | 3 | 2026-11-07 18:48 | `7865bea` "Allow games with uneven teams" | Inferred. Commit made about 1 minute before the deploy. | Games can have uneven teams. |
