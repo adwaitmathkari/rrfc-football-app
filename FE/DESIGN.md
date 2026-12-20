@@ -74,6 +74,8 @@ bottom edge (plus the phone's safe area), max 440px wide. The current tab gets a
 On phones it shrinks to icons only while scrolling down, and expands after a short scroll up, near the
 top, or on a new page. All icons stay visible and tappable (44px) when small.
 Me is the same for everyone; anything only admins do (tasks, group settings, users) goes on Admin.
+Me runs from football to admin chores: player card, how you play, match history, clubs, links, then
+Settings (appearance, name, email, phone, password, log out) at the bottom.
 Pages under Me (Directory, Polls) keep Me highlighted and show a "← Me" link. Page content keeps
 enough bottom padding to scroll clear of the bar.
 

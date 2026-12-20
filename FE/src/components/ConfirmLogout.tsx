@@ -1,7 +1,7 @@
 import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from '@mui/material';
 import { type ReactNode, useState } from 'react';
 
-/** Asks before logging out, since the button is one stray tap away on every screen. `children` gets a function that asks. */
+/** Asks before logging out. `children` gets a function that asks. */
 export function ConfirmLogout({ onConfirm, children }: { onConfirm: () => Promise<void>; children: (ask: () => void) => ReactNode }) {
   const [asking, setAsking] = useState(false);
   return (
