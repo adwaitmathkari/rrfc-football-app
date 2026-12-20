@@ -56,15 +56,23 @@ export function AppShell() {
     <AdminTasksProvider>
       <AppBar position="sticky">
         <Toolbar sx={{ gap: 2 }}>
-          <Box
-            component="img"
-            src="/logo.jpg"
-            alt=""
-            sx={{ height: 40, bgcolor: '#fff', borderRadius: 2, p: 0.25, boxShadow: 1 }}
-          />
-          <Typography variant="h6" sx={{ flexGrow: 1, fontWeight: 700, letterSpacing: 1 }}>
-            RRFC
-          </Typography>
+          {/* The crest and name go to the Home tab, as on most apps */}
+          <ButtonBase
+            component={RouterLink}
+            to="/home"
+            aria-label="RRFC, go to Home"
+            sx={{ gap: 2, borderRadius: 2, mr: 'auto' }}
+          >
+            <Box
+              component="img"
+              src="/logo.jpg"
+              alt=""
+              sx={{ height: 40, bgcolor: '#fff', borderRadius: 2, p: 0.25, boxShadow: 1 }}
+            />
+            <Typography variant="h6" sx={{ fontWeight: 700, letterSpacing: 1 }}>
+              RRFC
+            </Typography>
+          </ButtonBase>
           {user && <Typography sx={{ display: { xs: 'none', md: 'block' } }}>{user.name}</Typography>}
         </Toolbar>
       </AppBar>
