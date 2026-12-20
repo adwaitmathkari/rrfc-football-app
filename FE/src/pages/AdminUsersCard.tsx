@@ -30,6 +30,7 @@ import { api } from '../api/endpoints';
 import type { Position, User } from '../api/types';
 import { PositionBadges } from '../components/PositionBadges';
 import { PositionsEditor } from '../components/PositionsEditor';
+import { StaminaSelect } from '../components/StaminaSelect';
 import { useAuth } from '../context/AuthContext';
 import { useLoad } from '../hooks/useLoad';
 import { errorMessage } from '../utils/format';
@@ -37,9 +38,9 @@ import { isSuperAdmin } from '../utils/roles';
 
 /** User list for admins. Only a super admin can reset passwords and grant/revoke admin. */
 export function AdminUsersCard() {
-  const { user: me } = useAuth();
+  const { user: me, setUser } = useAuth();
   const superAdmin = isSuperAdmin(me);
-  const { data: users, error, loading, reload } = useLoad(api.adminUsers);
+  const { data: users, setData: setUsers, error, loading, reload } = useLoad(api.adminUsers);
   const [confirmUser, setConfirmUser] = useState<User | null>(null);
   const [result, setResult] = useState<{ user: User; password: string } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -99,6 +100,7 @@ export function AdminUsersCard() {
                   <TableCell>Email</TableCell>
                   <TableCell>Phone</TableCell>
                   <TableCell>Positions</TableCell>
+                  <TableCell>Stamina</TableCell>
                   <TableCell>Role</TableCell>
                   <TableCell>Status</TableCell>
                   <TableCell align="right" />
@@ -123,6 +125,18 @@ export function AdminUsersCard() {
                       >
                         <EditIcon fontSize="small" />
                       </IconButton>
+                    </TableCell>
+                    <TableCell>
+                      <StaminaSelect
+                        value={u.stamina ?? null}
+                        label={`Stamina for ${u.name}`}
+                        onSave={async (stamina) => {
+                          const saved = await api.setStamina(u.id, stamina);
+                          setUsers((list) => list?.map((x) => (x.id === saved.id ? saved : x)));
+                          // Your own row: keep Me in step
+                          if (saved.id === me?.id) setUser(saved);
+                        }}
+                      />
                     </TableCell>
                     <TableCell>
                       {u.role}

@@ -25,12 +25,12 @@ import { POSITION_META, PositionDot } from '../components/PositionBadges';
 import { PositionsEditor } from '../components/PositionsEditor';
 import { RatingInfoDialog } from '../components/RatingInfoDialog';
 import { PAGE, ShowMore } from '../components/ShowMore';
+import { StaminaSelect } from '../components/StaminaSelect';
 import { TeamChip } from '../components/TeamChip';
 import { useAuth } from '../context/AuthContext';
 import { useLoad, usePastGameStats } from '../hooks/useLoad';
 import { errorMessage, formatDate, gameStartsAt, outcomeFor, teamOf } from '../utils/format';
 import { isAdmin } from '../utils/roles';
-import { AdminUsersCard } from './AdminUsersCard';
 import { AppearanceCard, MeLinksCard, MyClubsCard } from './MeSections';
 
 export function ProfilePage() {
@@ -43,7 +43,6 @@ export function ProfilePage() {
       <MeLinksCard />
       <AppearanceCard />
       <MatchHistory userId={user.id} />
-      {isAdmin(user) && <AdminUsersCard />}
     </Stack>
   );
 }
@@ -175,6 +174,7 @@ function ProfileCard({ user }: { user: User }) {
           </Stack>
 
           <MyPositions user={user} />
+          <MyStamina user={user} />
 
           <Box>
             <Button variant="outlined" onClick={() => setPasswordOpen(true)}>
@@ -245,6 +245,26 @@ function MyPositions({ user }: { user: User }) {
           Not set yet. Admins use this to balance teams.
         </Typography>
       )}
+    </Box>
+  );
+}
+
+/** Saves as soon as a number is picked. */
+function MyStamina({ user }: { user: User }) {
+  const { setUser } = useAuth();
+  return (
+    <Box>
+      <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+        <Typography variant="subtitle1">Stamina</Typography>
+        <StaminaSelect
+          value={user.stamina ?? null}
+          label="Your stamina"
+          onSave={async (stamina) => setUser(await api.updateMe({ stamina }))}
+        />
+      </Stack>
+      <Typography variant="body2" color="text.secondary">
+        1 = tires quickly, 10 = runs all game. Only you and the admins see this.
+      </Typography>
     </Box>
   );
 }

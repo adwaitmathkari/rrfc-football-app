@@ -1,3 +1,4 @@
+import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import BarChartIcon from '@mui/icons-material/BarChart';
 import EventIcon from '@mui/icons-material/Event';
@@ -6,6 +7,7 @@ import LogoutIcon from '@mui/icons-material/Logout';
 import PersonIcon from '@mui/icons-material/Person';
 import {
   AppBar,
+  Badge,
   Box,
   Button,
   ButtonBase,
@@ -20,8 +22,10 @@ import {
 import { useLayoutEffect } from 'react';
 import { Link as RouterLink, Outlet, useLocation, useNavigationType } from 'react-router';
 import { useAuth } from '../context/AuthContext';
+import { AdminTasksProvider, useAdminTasks } from '../context/AdminTasksContext';
 import { useScrolledDown } from '../hooks/useScrolledDown';
 import { glass, HAIRLINE } from '../theme';
+import { isAdmin } from '../utils/roles';
 import { ChangePasswordDialog } from './ChangePasswordDialog';
 import { ConfirmLogout } from './ConfirmLogout';
 
@@ -32,6 +36,7 @@ const TABS = [
   { label: 'Home', path: '/home', icon: <HomeIcon /> },
   { label: 'Games', path: '/games', icon: <EventIcon /> },
   { label: 'Stats', path: '/stats', icon: <BarChartIcon /> },
+  { label: 'Admin', path: '/admin', icon: <AdminPanelSettingsIcon />, adminOnly: true },
   { label: 'Me', path: '/me', icon: <PersonIcon />, also: UNDER_ME },
 ];
 
@@ -52,7 +57,7 @@ export function AppShell() {
   const underMe = UNDER_ME.some((p) => pathname.startsWith(p));
 
   return (
-    <>
+    <AdminTasksProvider>
       <AppBar position="sticky">
         <Toolbar sx={{ gap: 2 }}>
           <Box
@@ -95,7 +100,7 @@ export function AppShell() {
 
       {/* Closes itself once the password is changed (mustChangePassword becomes false) */}
       {user?.mustChangePassword && <ChangePasswordDialog open forced onClose={() => undefined} />}
-    </>
+    </AdminTasksProvider>
   );
 }
 
@@ -108,6 +113,9 @@ const NAV_MOTION = '220ms ease-out';
 function FloatingNav({ current, pathname }: { current: string | false; pathname: string }) {
   const phone = useMediaQuery((theme: Theme) => theme.breakpoints.down('sm'));
   const compact = useScrolledDown(pathname) && phone;
+  const { user } = useAuth();
+  const { count } = useAdminTasks();
+  const tabs = TABS.filter((t) => !t.adminOnly || isAdmin(user));
   return (
     <Box
       component="nav"
@@ -118,7 +126,8 @@ function FloatingNav({ current, pathname }: { current: string | false; pathname:
         transform: 'translateX(-50%)',
         bottom: 'calc(12px + env(safe-area-inset-bottom))',
         zIndex: 'appBar',
-        width: compact ? 248 : 'min(440px, calc(100% - 24px))',
+        // 62px a tab, or a little tighter with the Admin tab, so it still fits small phones
+        width: compact ? (tabs.length > 4 ? 290 : 248) : 'min(440px, calc(100% - 24px))',
         display: 'flex',
         gap: 0.5,
         p: compact ? 0.5 : 0.75,
@@ -130,7 +139,7 @@ function FloatingNav({ current, pathname }: { current: string | false; pathname:
         boxShadow: '0 12px 32px rgb(var(--rrfc-shade) / 0.2), 0 2px 6px rgb(var(--rrfc-shade) / 0.1)',
       }}
     >
-      {TABS.map((t) => {
+      {tabs.map((t) => {
         const selected = current === t.path;
         return (
           <ButtonBase
@@ -152,7 +161,13 @@ function FloatingNav({ current, pathname }: { current: string | false; pathname:
               '& svg': { fontSize: 24 },
             }}
           >
-            {t.icon}
+            {t.adminOnly ? (
+              <Badge badgeContent={count} color="error" aria-label={count > 0 ? `${count} to do` : undefined}>
+                {t.icon}
+              </Badge>
+            ) : (
+              t.icon
+            )}
             {/* Hidden by size, not removed, so screen readers still get the name */}
             <Typography
               component="span"

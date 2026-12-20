@@ -17,7 +17,7 @@ const TURF_FIELDS = [
   ['price', 'price'],
 ] as const;
 
-/** Admin to-dos shown under the Tasks filter on Home. */
+/** Admin to-dos shown on the Admin tab. */
 export const tasksRouter = Router();
 tasksRouter.use(requireAdmin);
 

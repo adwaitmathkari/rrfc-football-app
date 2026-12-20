@@ -15,7 +15,7 @@ import {
   updateRole,
 } from '../repositories/users.js';
 import { nowIso } from '../time.js';
-import { createGuestSchema, updatePositionsSchema, updateRoleSchema } from '../validation.js';
+import { createGuestSchema, updatePositionsSchema, updateRoleSchema, updateStaminaSchema } from '../validation.js';
 import { BCRYPT_ROUNDS } from './auth.js';
 import { requestRatingQuietly } from '../tasks.js';
 
@@ -76,6 +76,12 @@ adminRouter.put('/users/:id/positions', async (req, res) => {
   const { positions } = updatePositionsSchema.parse(req.body);
   const user = await findExistingUser(String(req.params.id));
   res.json(toSelfDto(await updateProfile(user.id, { positions })));
+});
+
+adminRouter.put('/users/:id/stamina', async (req, res) => {
+  const { stamina } = updateStaminaSchema.parse(req.body);
+  const user = await findExistingUser(String(req.params.id));
+  res.json(toSelfDto(await updateProfile(user.id, { stamina })));
 });
 
 adminRouter.delete('/users/:id', requireSuperAdmin, async (req, res) => {

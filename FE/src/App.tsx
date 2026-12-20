@@ -2,6 +2,7 @@ import { Box, CircularProgress } from '@mui/material';
 import { Navigate, Outlet, Route, Routes } from 'react-router';
 import { AppShell } from './components/AppShell';
 import { useAuth } from './context/AuthContext';
+import { AdminPage } from './pages/AdminPage';
 import { DirectoryPage } from './pages/DirectoryPage';
 import { GamesPage } from './pages/GamesPage';
 import { HomePage } from './pages/HomePage';
@@ -10,6 +11,7 @@ import { PollsPage } from './pages/PollsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
 import { StatsPage } from './pages/StatsPage';
+import { isAdmin } from './utils/roles';
 
 function Loading() {
   return (
@@ -23,6 +25,11 @@ function RequireAuth() {
   const { user, loading } = useAuth();
   if (loading) return <Loading />;
   return user ? <Outlet /> : <Navigate to="/login" replace />;
+}
+
+function RequireAdmin() {
+  const { user } = useAuth();
+  return isAdmin(user) ? <Outlet /> : <Navigate to="/home" replace />;
 }
 
 function PublicOnly() {
@@ -49,6 +56,9 @@ export function App() {
           <Route path="/games/:gameId" element={<GamesPage />} />
           <Route path="/stats" element={<StatsPage />} />
           <Route path="/directory" element={<DirectoryPage />} />
+          <Route element={<RequireAdmin />}>
+            <Route path="/admin" element={<AdminPage />} />
+          </Route>
         </Route>
         <Route path="*" element={<Navigate to="/home" replace />} />
       </Route>

@@ -23,6 +23,8 @@ export interface User {
   guest: boolean;
   /** Positions the player plays, most preferred first */
   positions: Position[];
+  /** 1–10; null until set. Only the player and admins see it. */
+  stamina: number | null;
   /** Stats columns this user switched on; null = the defaults for their role */
   statsColumns: StatsColumn[] | null;
   /** Football clubs whose fixtures the user follows */

@@ -31,6 +31,9 @@ const positionsSchema = z
   .max(POSITIONS.length)
   .refine((p) => new Set(p).size === p.length, 'must not repeat a position');
 
+/** 1 (tires quickly) to 10 (runs all game); null clears it */
+const staminaSchema = z.number().int().min(1).max(10).nullable();
+
 /** Optional columns on the Stats table; the order on screen is fixed. */
 export const STATS_COLUMNS = ['positions', 'rating', 'form', 'last5', 'record', 'motm'] as const;
 
@@ -38,6 +41,7 @@ export const updateProfileSchema = z
   .object({
     name: nameSchema.optional(),
     positions: positionsSchema.optional(),
+    stamina: staminaSchema.optional(),
     statsColumns: z
       .array(z.enum(STATS_COLUMNS))
       .max(STATS_COLUMNS.length)
@@ -45,8 +49,8 @@ export const updateProfileSchema = z
       .optional(),
   })
   .refine(
-    (p) => p.name !== undefined || p.positions !== undefined || p.statsColumns !== undefined,
-    'name, positions or statsColumns is required',
+    (p) => Object.values(p).some((v) => v !== undefined),
+    'name, positions, stamina or statsColumns is required',
   );
 
 export const MAX_CLUBS = 5;
@@ -60,6 +64,7 @@ export const clubIdsSchema = z.object({
 export const clubFeedSchema = z.object({ scope: z.enum(['mine', 'group']).default('mine') });
 
 export const updatePositionsSchema = z.object({ positions: positionsSchema });
+export const updateStaminaSchema = z.object({ stamina: staminaSchema });
 
 export const createGuestSchema = z.object({ name: nameSchema });
 
