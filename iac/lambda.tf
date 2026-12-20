@@ -37,6 +37,8 @@ resource "aws_iam_role_policy" "api" {
           "dynamodb:GetItem",
           "dynamodb:PutItem",
           "dynamodb:UpdateItem",
+          # Deleting a game (inside its stats transaction) and its Man of the Match vote
+          "dynamodb:DeleteItem",
           "dynamodb:Query",
           "dynamodb:Scan",
           "dynamodb:BatchGetItem",
