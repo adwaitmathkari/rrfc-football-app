@@ -45,9 +45,12 @@ export function AdminPage() {
   return (
     <Stack spacing={3}>
       <Box>
-        <Typography variant="h5" sx={{ mb: 2 }}>
-          Tasks{count > 0 && ` (${count})`}
-        </Typography>
+        {/* With nothing to do, the tile has the heading */}
+        {!(tasks && count === 0) && (
+          <Typography variant="h5" sx={{ mb: 2 }}>
+            Tasks{count > 0 && ` (${count})`}
+          </Typography>
+        )}
         <Stack spacing={1}>
           {error && <Alert severity="error">{error}</Alert>}
           {loading && !tasks && <CircularProgress size={24} />}

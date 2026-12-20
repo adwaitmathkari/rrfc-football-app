@@ -1,4 +1,5 @@
 import type { Game } from '../api/types';
+import { spotCount } from './half';
 
 export const errorMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
@@ -32,6 +33,10 @@ export const kickOff = (iso: string): string => {
 /** When an RRFC game starts. Games are played in India, so their times are IST (as in the backend's time.ts). */
 export const gameStartsAt = (g: Pick<Game, 'date' | 'timeFrom'>): Date => new Date(`${g.date}T${g.timeFrom}:00+05:30`);
 
+/** Played: it has a score, or its end time has passed. */
+export const gameDone = (g: Game): boolean =>
+  g.score !== null || gameStartsAt({ date: g.date, timeFrom: g.timeTo }) <= new Date();
+
 export const formatDateTime = (iso: string): string =>
   new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -42,7 +47,13 @@ export type Outcome = 'W' | 'L' | 'D';
 export const teamsComplete = (g: Pick<Game, 'players' | 'team1' | 'team2'>): boolean =>
   g.team1.length > 0 && g.team2.length > 0 && g.team1.length + g.team2.length === g.players.length;
 
-export const teamOf =(game: Game, userId: string): Team | null =>
+/** "Blue 7 v White 7", or how many are in while teams aren't picked. */
+export const squadLine = (g: Game): string =>
+  teamsComplete(g)
+    ? `Blue ${spotCount(g.team1, g.half)} v White ${spotCount(g.team2, g.half)}`
+    : `${g.players.length} players · teams not picked`;
+
+export const teamOf = (game: Game, userId: string): Team | null =>
   game.team1.includes(userId) ? 'blue' : game.team2.includes(userId) ? 'white' : null;
 
 export function outcomeFor(game: Game, userId: string): Outcome | null {

@@ -1,30 +1,65 @@
 import type { DirectoryEntry, Game } from '../api/types';
-import { formatDate, teamsComplete, shortDate } from './format';
+import { formatDate, gameDone, shortDate, teamsComplete } from './format';
 import { spotCount, spotName, spotsOf } from './half';
 import { mapsLink } from './upi';
 
-/** WhatsApp-formatted game summary (*bold* is WhatsApp markup). With a turf, adds directions and who to pay. */
+export type SharePart = 'when' | 'where' | 'maps' | 'teams' | 'score' | 'pay';
+
+/** What this game's message can include, in message order. */
+export function shareParts(game: Game, turf?: DirectoryEntry): { part: SharePart; label: string }[] {
+  return [
+    { part: 'when', label: 'Date and time' },
+    { part: 'where', label: 'Turf name' },
+    ...(turf ? [{ part: 'maps' as const, label: 'Maps link' }] : []),
+    { part: 'teams', label: teamsComplete(game) ? 'Teams' : 'Squad' },
+    ...(game.score ? [{ part: 'score' as const, label: 'Final score' }] : []),
+    ...(turf?.upiId ? [{ part: 'pay' as const, label: 'Payment details' }] : []),
+  ];
+}
+
+/**
+ * Ticked to start with: everything but the maps link, whose big preview buries the teams in WhatsApp.
+ * Payment only once the game is done, since turfs are paid after playing.
+ */
+export const defaultShareParts = (game: Game, turf?: DirectoryEntry): Set<SharePart> =>
+  new Set(
+    shareParts(game, turf)
+      .map((p) => p.part)
+      .filter((p) => p !== 'maps' && (p !== 'pay' || gameDone(game))),
+  );
+
+/** WhatsApp-formatted game summary (*bold* is WhatsApp markup) with the chosen parts. */
 export function gameShareText(
   game: Game,
   nameOf: (userId: string) => string,
-  turf?: DirectoryEntry,
+  turf: DirectoryEntry | undefined,
+  on: Set<SharePart>,
 ): string {
   const team = (ids: string[]) => spotsOf(ids, game.half).map((s) => spotName(s, game.half, nameOf)).join(', ');
   const count = (ids: string[]) => spotCount(ids, game.half);
-  const lines = ['⚽ *RRFC game*', `📅 ${formatDate(game.date)} · ${game.timeFrom}–${game.timeTo}`];
-  if (game.rematchOf) lines.push(`🔁 Rematch of ${shortDate(game.rematchOf.date)}`);
-  lines.push(`📍 ${turf?.name ?? game.location}`);
-  if (turf) lines.push(`🗺️ ${mapsLink(turf)}`);
-  lines.push('');
-  if (teamsComplete(game)) {
-    lines.push(`🔵 *Blue (${count(game.team1)})*: ${team(game.team1)}`, `⚪ *White (${count(game.team2)})*: ${team(game.team2)}`);
-  } else {
-    lines.push(`👥 *Squad (${count(game.players)})*: ${team(game.players)}`, '_Teams to be picked_');
+
+  const top = ['⚽ *RRFC game*'];
+  if (on.has('when')) top.push(`📅 ${formatDate(game.date)} · ${game.timeFrom}–${game.timeTo}`);
+  if (on.has('where')) top.push(`📍 ${turf?.name ?? game.location}`);
+  if (on.has('maps') && turf) top.push(`🗺️ ${mapsLink(turf)}`);
+
+  const teams: string[] = [];
+  if (on.has('teams')) {
+    if (game.rematchOf) teams.push(`🔁 Rematch of ${shortDate(game.rematchOf.date)}`);
+    if (teamsComplete(game)) {
+      teams.push(`🔵 *Blue (${count(game.team1)})*: ${team(game.team1)}`, `⚪ *White (${count(game.team2)})*: ${team(game.team2)}`);
+    } else {
+      teams.push(`👥 *Squad (${count(game.players)})*: ${team(game.players)}`, '_Teams to be picked_');
+    }
+    if (game.half?.length) teams.push(`_${game.half.some((s) => s.length === 2) ? '/ = swapping, half the game each' : '½ = half the game'}_`);
   }
-  if (game.half?.length) lines.push(`_${game.half.some((s) => s.length === 2) ? '/ = swapping, half the game each' : '½ = half the game'}_`);
-  if (game.score) lines.push('', `🏁 *Final*: Blue ${game.score.team1} – ${game.score.team2} White`);
-  if (turf?.upiId) lines.push('', `💸 Pay: ${turf.upiId}${turf.price ? ` (${turf.price})` : ''}`);
-  return lines.join('\n');
+
+  const score = on.has('score') && game.score ? [`🏁 *Final*: Blue ${game.score.team1} – ${game.score.team2} White`] : [];
+  const pay = on.has('pay') && turf?.upiId ? [`💸 Pay: ${turf.upiId}${turf.price ? ` (${turf.price})` : ''}`] : [];
+  return [top, teams, score, pay]
+    .filter((block) => block.length > 0)
+    .map((block) => block.join('\n'))
+    .join('\n\n');
 }
 
 /**

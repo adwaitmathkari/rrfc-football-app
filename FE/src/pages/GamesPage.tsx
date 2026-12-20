@@ -1,17 +1,25 @@
 import AddIcon from '@mui/icons-material/Add';
-import { Alert, Box, Button, CircularProgress, Snackbar, Stack, Typography } from '@mui/material';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import GroupsIcon from '@mui/icons-material/Groups';
+import { Alert, Box, Button, Card, CircularProgress, List, Snackbar, Stack, Typography } from '@mui/material';
 import { useMemo, useState } from 'react';
-import { useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { api } from '../api/endpoints';
 import type { Game } from '../api/types';
-import { GameCard } from '../components/GameCard';
+import { GameDialog } from '../components/GameDialog';
 import { GameFormDialog } from '../components/GameFormDialog';
+import { GameRow } from '../components/GameRow';
+import { NextGameCard } from '../components/NextGameCard';
 import { PAGE, ShowMore } from '../components/ShowMore';
 import { TeamPickerDialog } from '../components/TeamPickerDialog';
 import { recentForm } from '../utils/form';
 import { useAuth } from '../context/AuthContext';
 import { useLoad, useUsers } from '../hooks/useLoad';
+import { teamsComplete } from '../utils/format';
 import { can, isAdmin } from '../utils/roles';
+
+/** Router state on links from these lists, so closing a game goes Back to the list */
+const FROM_LIST = 'games-list';
 
 const loadUpcoming = () => api.games('upcoming');
 const loadPast = () => api.games('past');
@@ -19,6 +27,8 @@ const loadSettings = () => api.settings();
 
 export function GamesPage() {
   const { gameId } = useParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { users, nameOf, userOf } = useUsers();
   const upcoming = useLoad(loadUpcoming);
@@ -34,8 +44,6 @@ export function GamesPage() {
   const [pastShown, setPastShown] = useState(PAGE);
   const [note, setNote] = useState<{ text: string; open: boolean }>({ text: '', open: false });
   const canManage = isAdmin(user);
-  // A link to an older game shows the list down to that game
-  const pastCount = Math.max(pastShown, (past.data ?? []).findIndex((g) => g.id === gameId) + 1);
 
   const onSaved = (text: string) => {
     setNote({ text, open: true });
@@ -46,27 +54,37 @@ export function GamesPage() {
     void directory.reload(); // play counts change
   };
 
-  const renderList = (list: ReturnType<typeof useLoad<Game[]>>, empty: string, shown = Infinity) => {
-    if (list.loading) return <CircularProgress size={24} />;
-    if (list.error) return <Alert severity="error">{list.error}</Alert>;
-    if (!list.data || list.data.length === 0) return <Typography color="text.secondary">{empty}</Typography>;
-    return (
-      <Stack spacing={2}>
-        {list.data.slice(0, shown).map((game) => (
-          <GameCard
-            key={game.id}
-            game={game}
-            nameOf={nameOf}
-            userOf={userOf}
-            turf={turfOf(game.turfId)}
-            highlighted={game.id === gameId}
-            onEdit={canManage ? () => setEditing({ game }) : undefined}
-            onPickTeams={canManage ? () => setPickingTeams(game) : undefined}
-            onSuggestTeams={!canManage && !game.score && can(user, 'suggestTeams') ? () => setPickingTeams(game) : undefined}
-            canSeeLineup={can(user, 'lineup')}
-          />
+  const opened = [...(upcoming.data ?? []), ...(past.data ?? [])].find((g) => g.id === gameId);
+  const missing = gameId !== undefined && upcoming.data && past.data && !opened;
+  // Back to the list where it was; a game opened from elsewhere has no list to go back to
+  const closeGame = () => (location.state === FROM_LIST ? void navigate(-1) : void navigate('/games', { replace: true }));
+
+  if (!user) return null;
+  const [next, ...later] = upcoming.data ?? [];
+  const pastGames = past.data ?? [];
+  const canSuggest = !canManage && can(user, 'suggestTeams');
+
+  const rows = (games: Game[]) => (
+    <Card>
+      <List disablePadding sx={{ px: 1 }}>
+        {games.map((g, i) => (
+          <GameRow key={g.id} game={g} userId={user.id} nameOf={nameOf} divider={i < games.length - 1} linkState={FROM_LIST} />
         ))}
-      </Stack>
+      </List>
+    </Card>
+  );
+
+  // The one thing left to do for a game without teams; otherwise the card's own "See teams"
+  const teamsButton = (game: Game) => {
+    if (teamsComplete(game) || !(canManage || canSuggest)) return undefined;
+    return (
+      <Button
+        variant="contained"
+        startIcon={canManage ? <GroupsIcon /> : <AutoAwesomeIcon />}
+        onClick={() => setPickingTeams(game)}
+      >
+        {canManage ? 'Pick teams' : 'Suggest teams'}
+      </Button>
     );
   };
 
@@ -74,26 +92,70 @@ export function GamesPage() {
     <Stack spacing={4}>
       <Box>
         <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
-          <Typography variant="h5">Upcoming games</Typography>
+          <Typography variant="h5">Next game</Typography>
           {canManage && (
             <Button variant="contained" startIcon={<AddIcon />} onClick={() => setEditing({})}>
               New game
             </Button>
           )}
         </Stack>
-        {renderList(upcoming, 'No upcoming games.')}
+        {missing && (
+          <Alert severity="info" sx={{ mb: 2 }}>
+            That game isn't here any more.
+          </Alert>
+        )}
+        {upcoming.loading && <CircularProgress size={24} />}
+        {upcoming.error && <Alert severity="error">{upcoming.error}</Alert>}
+        {upcoming.data && !next && <Typography color="text.secondary">No upcoming games.</Typography>}
+        {next && (
+          <NextGameCard
+            game={next}
+            userId={user.id}
+            nameOf={nameOf}
+            turf={turfOf(next.turfId)}
+            linkState={FROM_LIST}
+            action={teamsButton(next)}
+          />
+        )}
       </Box>
+
+      {later.length > 0 && (
+        <Box>
+          <Typography variant="h5" sx={{ mb: 2 }}>
+            Also coming up
+          </Typography>
+          {rows(later)}
+        </Box>
+      )}
 
       <Box>
         <Typography variant="h5" sx={{ mb: 2 }}>
           Past games
         </Typography>
-        <Stack spacing={2}>
-          {renderList(past, 'No past games yet.', pastCount)}
-          {!past.loading && <ShowMore total={past.data?.length ?? 0} shown={pastCount} onMore={() => setPastShown(pastCount + PAGE)} />}
-        </Stack>
+        {past.loading && <CircularProgress size={24} />}
+        {past.error && <Alert severity="error">{past.error}</Alert>}
+        {past.data && pastGames.length === 0 && <Typography color="text.secondary">No past games yet.</Typography>}
+        {pastGames.length > 0 && (
+          <Stack spacing={1}>
+            {rows(pastGames.slice(0, pastShown))}
+            <ShowMore total={pastGames.length} shown={pastShown} onMore={() => setPastShown(pastShown + PAGE)} />
+          </Stack>
+        )}
       </Box>
 
+      {opened && (
+        <GameDialog
+          game={opened}
+          nameOf={nameOf}
+          userOf={userOf}
+          turf={turfOf(opened.turfId)}
+          onClose={closeGame}
+          onEdit={canManage ? () => setEditing({ game: opened }) : undefined}
+          onPickTeams={canManage ? () => setPickingTeams(opened) : undefined}
+          onSuggestTeams={canSuggest && !opened.score ? () => setPickingTeams(opened) : undefined}
+          canSeeLineup={can(user, 'lineup')}
+        />
+      )}
       {editing && (
         <GameFormDialog
           game={editing.game}
@@ -102,7 +164,10 @@ export function GamesPage() {
           onTurfAdded={() => void directory.reload()}
           onClose={() => setEditing(null)}
           onSaved={() => onSaved(editing.game ? 'Game saved' : 'Game added')}
-          onDeleted={() => onSaved('Game deleted')}
+          onDeleted={() => {
+            closeGame();
+            onSaved('Game deleted');
+          }}
         />
       )}
       {pickingTeams && (

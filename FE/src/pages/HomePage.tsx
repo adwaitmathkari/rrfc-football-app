@@ -9,6 +9,7 @@ import { ClubPickerDialog } from '../components/ClubPickerDialog';
 import { FeedGameCard } from '../components/FeedGameCard';
 import { MatchRow } from '../components/MatchRow';
 import { MotmVoteCard } from '../components/MotmVoteCard';
+import { NextGameCard } from '../components/NextGameCard';
 import { PollCard } from '../components/PollCard';
 import { useAuth } from '../context/AuthContext';
 import { useLoad, useUsers } from '../hooks/useLoad';
@@ -125,7 +126,8 @@ export function HomePage() {
   };
 
   const latestGame = pastGames.data?.[0];
-  const comingUp = [...(rrfc ? (upcomingGames.data ?? []) : []).map(gameItem), ...clubs.upcoming.map(matchItem)].sort(
+  const [nextGame, ...laterGames] = rrfc ? (upcomingGames.data ?? []) : [];
+  const comingUp = [...laterGames.map(gameItem), ...clubs.upcoming.map(matchItem)].sort(
     (a, b) => a.at.localeCompare(b.at),
   );
   const results = [...(rrfc && latestGame ? [gameItem(latestGame)] : []), ...clubs.recent.map(matchItem)].sort(
@@ -174,27 +176,18 @@ export function HomePage() {
         <Typography color="text.secondary">Everything's switched off. Turn on RRFC or clubs above.</Typography>
       )}
 
-      {((rrfc && (needsVote.length > 0 || motmToVote.length > 0)) || noClubs) && (
+      {rrfc && (needsVote.length > 0 || motmToVote.length > 0) && (
         <Section title="Needs you">
-          {rrfc &&
-            motmToVote.map((g) => (
-              <MotmVoteCard key={`motm${g.id}`} game={g} userId={user.id} nameOf={nameOf} onVoted={onMotmVoted} />
-            ))}
-          {rrfc && needsVote.map((p) => <PollCard key={p.id} poll={p} nameOf={nameOf} onUpdated={onVoted} />)}
-          {noClubs && (
-            <Card variant="outlined">
-              <CardContent>
-                <Typography variant="subtitle1">Follow your clubs</Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-                  Pick up to 5 clubs from the big European leagues to see their fixtures and results here, cups and
-                  Europe included.
-                </Typography>
-                <Button variant="contained" startIcon={<StarIcon />} onClick={() => setPickingClubs(true)}>
-                  Pick clubs
-                </Button>
-              </CardContent>
-            </Card>
-          )}
+          {motmToVote.map((g) => (
+            <MotmVoteCard key={`motm${g.id}`} game={g} userId={user.id} nameOf={nameOf} onVoted={onMotmVoted} />
+          ))}
+          {needsVote.map((p) => <PollCard key={p.id} poll={p} nameOf={nameOf} onUpdated={onVoted} />)}
+        </Section>
+      )}
+
+      {nextGame && (
+        <Section title="Next game">
+          <NextGameCard game={nextGame} userId={user.id} nameOf={nameOf} turf={turfOf(nextGame.turfId)} />
         </Section>
       )}
 
@@ -210,9 +203,26 @@ export function HomePage() {
 
       {!loading && filters.size > 0 && (
         <>
-          <PagedSection title="Coming up" items={comingUp} render={renderItem} empty="Nothing scheduled yet." />
+          {(comingUp.length > 0 || !nextGame) && (
+            <PagedSection title="Coming up" items={comingUp} render={renderItem} empty="Nothing scheduled yet." />
+          )}
           <PagedSection title="Results" items={results} render={renderItem} empty="No recent results." />
         </>
+      )}
+
+      {noClubs && (
+        <Card variant="outlined">
+          <CardContent>
+            <Typography variant="subtitle1">Follow your clubs</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+              Pick up to 5 clubs from the big European leagues to see their fixtures and results here, cups and
+              Europe included.
+            </Typography>
+            <Button variant="contained" startIcon={<StarIcon />} onClick={() => setPickingClubs(true)}>
+              Pick clubs
+            </Button>
+          </CardContent>
+        </Card>
       )}
 
       {pickingClubs && <ClubPickerDialog onClose={() => setPickingClubs(false)} onSaved={() => void clubFeed.reload()} />}
