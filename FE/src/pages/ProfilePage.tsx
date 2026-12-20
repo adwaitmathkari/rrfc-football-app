@@ -30,7 +30,7 @@ import { TeamChip } from '../components/TeamChip';
 import { useAuth } from '../context/AuthContext';
 import { useLoad, usePastGameStats } from '../hooks/useLoad';
 import { errorMessage, formatDate, gameStartsAt, outcomeFor, teamOf } from '../utils/format';
-import { isAdmin } from '../utils/roles';
+import { can, isAdmin } from '../utils/roles';
 import { AppearanceCard, MeLinksCard, MyClubsCard } from './MeSections';
 
 export function ProfilePage() {
@@ -174,7 +174,7 @@ function ProfileCard({ user }: { user: User }) {
           </Stack>
 
           <MyPositions user={user} />
-          <MyStamina user={user} />
+          {can(user, 'ownStamina') && <MyStamina user={user} />}
 
           <Box>
             <Button variant="outlined" onClick={() => setPasswordOpen(true)}>
@@ -242,7 +242,7 @@ function MyPositions({ user }: { user: User }) {
         </Stack>
       ) : (
         <Typography variant="body2" color="text.secondary">
-          Not set yet. Admins use this to balance teams.
+          Not set yet. Used to balance teams.
         </Typography>
       )}
     </Box>
@@ -263,7 +263,7 @@ function MyStamina({ user }: { user: User }) {
         />
       </Stack>
       <Typography variant="body2" color="text.secondary">
-        1 = tires quickly, 10 = runs all game. Only you and the admins see this.
+        1 = tires quickly, 10 = runs all game. Used to balance teams.
       </Typography>
     </Box>
   );

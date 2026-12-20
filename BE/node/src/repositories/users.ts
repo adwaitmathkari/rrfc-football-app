@@ -263,7 +263,7 @@ export const toSelfDto = (u: User) => ({
   updatedAt: u.updatedAt,
 });
 
-/** What every member sees about a player. Stamina is left out: only the player and admins see it. */
+/** What every member sees about a player. Stamina isn't here: who sees it is a setting. */
 export const toPublicDto = (u: User) => ({
   id: u.id,
   name: u.name,

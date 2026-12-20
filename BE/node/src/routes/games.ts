@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { Router } from 'express';
-import { currentUser, requireAdmin } from '../auth/middleware.js';
+import { type Request, Router } from 'express';
+import { currentUser, isAdminRole, requireAdmin } from '../auth/middleware.js';
 import { checkIdParam, HttpError } from '../errors.js';
 import { type Game, deleteGameWithStats, findGameById, hasScore, listGames, saveGameWithStats, toGameDto } from '../repositories/games.js';
 import { findEntryById } from '../repositories/directory.js';
@@ -18,6 +18,7 @@ import {
 } from '../repositories/motm.js';
 import { getSettings } from '../repositories/settings.js';
 import { type User, findUsersByIds, listUsers } from '../repositories/users.js';
+import { getFeatures, requireFeature } from '../me.js';
 import { computeRatings } from '../ratings.js';
 import { placeNewcomers, suggestTeams } from '../teams.js';
 import { gameEndsAt, gameStartsAt, nowIso } from '../time.js';
@@ -29,11 +30,15 @@ gamesRouter.param('id', checkIdParam);
 
 const startKey = (g: Game) => `${g.date}T${g.timeFrom}`;
 
-/** The game plus its Man of the Match vote, as this user sees it (null if there's no vote). */
-const withMotm = (g: Game, vote: MotmVote | undefined, userId: string) => ({
-  ...toGameDto(g),
-  motm: vote ? toMotmDto(vote, userId) : null,
-});
+/** Games plus their Man of the Match vote, as this user sees it (null if there's no vote). */
+async function motmView(req: Request) {
+  const { userId, role } = currentUser(req);
+  const { motmResults } = await getFeatures(role);
+  return (g: Game, vote: MotmVote | undefined) => ({
+    ...toGameDto(g),
+    motm: vote ? { ...toMotmDto(vote, userId), ...(!motmResults && { results: null, winners: [] }) } : null,
+  });
+}
 
 const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
 
@@ -77,21 +82,20 @@ gamesRouter.get('/', async (req, res) => {
   const status = req.query.status;
   const now = new Date();
   // Upcoming games can't have a vote yet, so skip reading the votes for them
-  const [games, votes] = await Promise.all([listGames(), status === 'upcoming' ? [] : listMotmVotes()]);
+  const [games, votes, view] = await Promise.all([listGames(), status === 'upcoming' ? [] : listMotmVotes(), motmView(req)]);
   const voteOf = new Map(votes.map((v) => [v.gameId, v]));
-  const userId = currentUser(req).userId;
   const upcoming = games.filter((g) => gameEndsAt(g.date, g.timeTo) > now);
   const past = games.filter((g) => gameEndsAt(g.date, g.timeTo) <= now);
   upcoming.sort((a, b) => startKey(a).localeCompare(startKey(b)));
   past.sort((a, b) => startKey(b).localeCompare(startKey(a)));
   const result = status === 'upcoming' ? upcoming : status === 'past' ? past : [...upcoming, ...past];
-  res.json(result.map((g) => withMotm(g, voteOf.get(g.id), userId)));
+  res.json(result.map((g) => view(g, voteOf.get(g.id))));
 });
 
 gamesRouter.get('/:id', async (req, res) => {
-  const [game, vote] = await Promise.all([findGameById(req.params.id), findMotmVote(req.params.id)]);
+  const [game, vote, view] = await Promise.all([findGameById(req.params.id), findMotmVote(req.params.id), motmView(req)]);
   if (!game) throw new HttpError(404, 'Game not found');
-  res.json(withMotm(game, vote, currentUser(req).userId));
+  res.json(view(game, vote));
 });
 
 /** Saved half games when a client doesn't send them: drops players who left, and ends swaps now split over two teams. */
@@ -159,7 +163,7 @@ gamesRouter.post('/', requireAdmin, async (req, res) => {
   const { game, squad } = await buildGame(input, { id: randomUUID(), createdBy: currentUser(req).userId, createdAt: nowIso() });
   await saveGameWithStats(game).catch(rethrowConflict);
   await checkReturning(game.players, game.date, game.id);
-  res.status(201).json(withMotm(game, await syncMotm(game, squad, undefined), currentUser(req).userId));
+  res.status(201).json((await motmView(req))(game, await syncMotm(game, squad, undefined)));
 });
 
 gamesRouter.put('/:id', requireAdmin, async (req, res) => {
@@ -177,7 +181,7 @@ gamesRouter.put('/:id', requireAdmin, async (req, res) => {
   }, previous);
   await saveGameWithStats(game, previous).catch(rethrowConflict);
   await checkReturning(game.players.filter((id) => !previous.players.includes(id)), game.date, game.id);
-  res.json(withMotm(game, await syncMotm(game, squad, existing, previous), currentUser(req).userId));
+  res.json((await motmView(req))(game, await syncMotm(game, squad, existing, previous)));
 });
 
 /** Deletes a game (admins). Its result comes off everyone's stats and its Man of the Match vote goes too. */
@@ -197,8 +201,12 @@ gamesRouter.delete('/:id', requireAdmin, async (req, res) => {
  * Fair teams for a game's squad, by the group's settings. Nothing is saved. Worked out here and not in
  * the app, so ratings and stamina never have to be sent to someone who may not see them.
  */
-gamesRouter.post('/:id/suggest-teams', requireAdmin, async (req, res) => {
+gamesRouter.post('/:id/suggest-teams', async (req, res) => {
+  const { role } = currentUser(req);
   const { keep, ...current } = suggestTeamsSchema.parse(req.body ?? {});
+  // A rematch is for admins: trying out who goes where against fixed teams could give away ratings
+  if (!keep) await requireFeature(role, 'suggestTeams');
+  else if (!isAdminRole(role)) throw new HttpError(403, 'Admin access required');
   const [games, users, settings] = await Promise.all([listGames(), listUsers(), getSettings()]);
   const game = games.find((g) => g.id === String(req.params.id));
   if (!game) throw new HttpError(404, 'Game not found');
@@ -232,5 +240,5 @@ gamesRouter.post('/:id/motm', async (req, res) => {
     if (err.name === 'ConditionalCheckFailedException') throw new HttpError(409, 'You have already voted, or voting has closed');
     throw err;
   });
-  res.json(withMotm(game, updated, userId));
+  res.json((await motmView(req))(game, updated));
 });

@@ -25,11 +25,13 @@ import {
 import { useMemo, useState } from 'react';
 import { api } from '../api/endpoints';
 import type { Game, Position, PublicUser } from '../api/types';
+import { useAuth } from '../context/AuthContext';
 import { useLoad } from '../hooks/useLoad';
 import { averageRating, DEFAULT_RATING } from '../utils/balance';
 import { errorMessage, formatDate, type Outcome, type Team, teamsComplete } from '../utils/format';
 import { type Half, shareOf, spotCount, spotsOf } from '../utils/half';
 import { DEFAULT_CAP, findRematch, MAX_CAP, type Rematch } from '../utils/rematch';
+import { can, isAdmin } from '../utils/roles';
 import { FormGuide } from './FormGuide';
 import { AutoTeamsInfoDialog } from './RatingInfoDialog';
 import { WHITE_TEAM_SX } from './TeamChip';
@@ -58,8 +60,14 @@ const rank = (u: PublicUser | undefined) => {
   return main ? POSITION_ORDER.indexOf(main) : POSITION_ORDER.length;
 };
 
-/** Per-player Blue / – / White switches, with a live count and position mix per team. */
+/**
+ * Per-player Blue / – / White switches, with a live count and position mix per team. Members can open it
+ * to try out suggestions; only admins can set and save teams.
+ */
 export function TeamPickerDialog({ game, userOf, form, past, rematchCap, onSettingsChanged, onClose, onSaved }: Props) {
+  const { user } = useAuth();
+  const canSave = isAdmin(user);
+  const seesRatings = can(user, 'othersRating');
   const fullScreen = useMediaQuery((theme: Theme) => theme.breakpoints.down('sm'));
   const [choice, setChoice] = useState<Record<string, Choice>>(() => {
     const initial: Record<string, Choice> = {};
@@ -168,9 +176,14 @@ export function TeamPickerDialog({ game, userOf, form, past, rematchCap, onSetti
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm" fullScreen={fullScreen}>
-      <DialogTitle sx={{ pb: 1 }}>Pick teams</DialogTitle>
+      <DialogTitle sx={{ pb: 1 }}>{canSave ? 'Pick teams' : 'Suggest teams'}</DialogTitle>
       <Box sx={{ px: 3, pb: 1.5, borderBottom: 1, borderColor: 'divider' }}>
-        {!game.score && squad.length >= 4 && (
+        {!canSave && (
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+            Try out fair teams. Nothing is saved; an admin picks the final ones.
+          </Typography>
+        )}
+        {canSave && !game.score && squad.length >= 4 && (
           <RematchBanner
             rematch={rematch}
             squadSize={squad.length}
@@ -190,20 +203,22 @@ export function TeamPickerDialog({ game, userOf, form, past, rematchCap, onSetti
             <Typography variant="caption" color={unassigned > 0 ? 'warning.main' : 'success.main'} sx={{ display: 'block' }}>
               {unassigned > 0 ? `${unassigned} not on a team yet` : 'Everyone is on a team ✓'}
             </Typography>
-            {team1.length > 0 && team2.length > 0 && (
+            {seesRatings && team1.length > 0 && team2.length > 0 && (
               <Typography variant="caption" color="text.secondary" title="Average base rating">
                 Avg: Blue {blueAvg.toFixed(1)} · White {whiteAvg.toFixed(1)}
               </Typography>
             )}
           </Box>
-          {!game.score && squad.length >= 2 && (
+          {!game.score && squad.length >= 2 && can(user, 'suggestTeams') && (
             <Stack direction="row" sx={{ alignItems: 'center', flexShrink: 0 }}>
               <IconButton size="small" onClick={() => setInfo(true)} aria-label="How teams are suggested">
                 <InfoOutlinedIcon fontSize="small" />
               </IconButton>
-              <IconButton size="small" onClick={() => setTuning(true)} aria-label="Team suggestion settings" sx={{ mr: 0.5 }}>
-                <TuneIcon fontSize="small" />
-              </IconButton>
+              {can(user, 'teamWeights') && (
+                <IconButton size="small" onClick={() => setTuning(true)} aria-label="Team suggestion settings" sx={{ mr: 0.5 }}>
+                  <TuneIcon fontSize="small" />
+                </IconButton>
+              )}
               <Button
                 size="small"
                 variant={suggested ? 'outlined' : 'contained'}
@@ -238,14 +253,16 @@ export function TeamPickerDialog({ game, userOf, form, past, rematchCap, onSetti
                     <Box key={id}>
                       <Typography noWrap>{names[n]}</Typography>
                       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                        <Typography
-                          variant="caption"
-                          sx={{ fontWeight: 700, minWidth: 22 }}
-                          color={ratings.data?.[id]?.base == null ? 'text.secondary' : 'text.primary'}
-                          title={ratings.data?.[id]?.base == null ? 'Not rated yet, counts as 6' : 'Base rating'}
-                        >
-                          {+baseOf(id).toFixed(1)}
-                        </Typography>
+                        {seesRatings && (
+                          <Typography
+                            variant="caption"
+                            sx={{ fontWeight: 700, minWidth: 22 }}
+                            color={ratings.data?.[id]?.base == null ? 'text.secondary' : 'text.primary'}
+                            title={ratings.data?.[id]?.base == null ? 'Not rated yet, counts as 6' : 'Base rating'}
+                          >
+                            {+baseOf(id).toFixed(1)}
+                          </Typography>
+                        )}
                         <PositionBadges positions={userOf(id)?.positions ?? []} />
                         <FormGuide outcomes={form.get(id)} size={14} />
                       </Stack>
@@ -260,6 +277,7 @@ export function TeamPickerDialog({ game, userOf, form, past, rematchCap, onSetti
                 <ToggleButtonGroup
                   exclusive
                   size="small"
+                  disabled={!canSave}
                   value={choice[spot[0]]}
                   onChange={(_e, value: Choice | null) => value && setChoice((c) => ({ ...c, ...Object.fromEntries(spot.map((id) => [id, value])) }))}
                   aria-label={`Team for ${names.join(' and ')}`}
@@ -300,10 +318,12 @@ export function TeamPickerDialog({ game, userOf, form, past, rematchCap, onSetti
         )}
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>Cancel</Button>
-        <Button variant="contained" onClick={save} disabled={saving || suggesting || problems.length > 0}>
-          Save teams
-        </Button>
+        <Button onClick={onClose}>{canSave ? 'Cancel' : 'Close'}</Button>
+        {canSave && (
+          <Button variant="contained" onClick={save} disabled={saving || suggesting || problems.length > 0}>
+            Save teams
+          </Button>
+        )}
       </DialogActions>
     </Dialog>
   );

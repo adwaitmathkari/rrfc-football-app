@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import { Router } from 'express';
+import { type Request, Router } from 'express';
 import { currentUser, requireSuperAdmin } from '../auth/middleware.js';
 import { checkIdParam, HttpError } from '../errors.js';
 import {
@@ -18,6 +18,7 @@ import { nowIso } from '../time.js';
 import { createGuestSchema, updatePositionsSchema, updateRoleSchema, updateStaminaSchema } from '../validation.js';
 import { BCRYPT_ROUNDS } from './auth.js';
 import { requestRatingQuietly } from '../tasks.js';
+import { getFeatures, requireFeature } from '../me.js';
 
 export const adminRouter = Router();
 adminRouter.param('id', checkIdParam);
@@ -28,9 +29,21 @@ async function findExistingUser(id: string): Promise<User> {
   return user;
 }
 
-adminRouter.get('/users', async (_req, res) => {
-  const users = (await listUsers()).filter((u) => u.status !== 'deleted');
-  res.json(users.sort((a, b) => a.name.localeCompare(b.name)).map(toSelfDto));
+/** A user as this admin may see them: without stamina if that's closed to admins. */
+async function forAdmin(req: Request): Promise<(u: User) => ReturnType<typeof toSelfDto>> {
+  const { userId, role } = currentUser(req);
+  const can = await getFeatures(role);
+  return (u) => ({ ...toSelfDto(u), ...(!(u.id === userId ? can.ownStamina : can.othersStamina) && { stamina: null }) });
+}
+
+adminRouter.get('/users', async (req, res) => {
+  const [users, toDto] = await Promise.all([listUsers(), forAdmin(req)]);
+  res.json(
+    users
+      .filter((u) => u.status !== 'deleted')
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map(toDto),
+  );
 });
 
 adminRouter.post('/guests', async (req, res) => {
@@ -68,19 +81,21 @@ adminRouter.put('/users/:id/role', requireSuperAdmin, async (req, res) => {
   if (user.id === currentUser(req).userId) throw new HttpError(400, 'You cannot change your own role');
   if (user.guest) throw new HttpError(400, 'Guest players cannot be admins');
   if (user.role === 'superadmin') throw new HttpError(400, "A super admin's role cannot be changed");
-  res.json(toSelfDto(await updateRole(user.id, role)));
+  res.json((await forAdmin(req))(await updateRole(user.id, role)));
 });
 
 // Any admin can set positions, mainly for guest players who can't log in to do it themselves
 adminRouter.put('/users/:id/positions', async (req, res) => {
   const { positions } = updatePositionsSchema.parse(req.body);
   const user = await findExistingUser(String(req.params.id));
-  res.json(toSelfDto(await updateProfile(user.id, { positions })));
+  res.json((await forAdmin(req))(await updateProfile(user.id, { positions })));
 });
 
 adminRouter.put('/users/:id/stamina', async (req, res) => {
   const { stamina } = updateStaminaSchema.parse(req.body);
   const user = await findExistingUser(String(req.params.id));
+  const { userId, role } = currentUser(req);
+  await requireFeature(role, user.id === userId ? 'ownStamina' : 'othersStamina');
   res.json(toSelfDto(await updateProfile(user.id, { stamina })));
 });
 

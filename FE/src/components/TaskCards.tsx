@@ -60,7 +60,7 @@ export function PlayerTaskCard({ task, onDone }: { task: PlayerTask; onDone: () 
     }
   };
 
-  const answered = task.asked.filter((a) => a.rating !== null).length;
+  const answered = task.asked.filter((a) => a.answered).length;
 
   return (
     <Card variant="outlined">

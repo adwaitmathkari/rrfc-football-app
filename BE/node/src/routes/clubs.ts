@@ -2,7 +2,8 @@ import { Router } from 'express';
 import { currentUser } from '../auth/middleware.js';
 import { HttpError } from '../errors.js';
 import { type Match, LEAGUES, clubCatalog, clubSchedule } from '../football/espn.js';
-import { findUserById, listUsers, toSelfDto, updateClubs } from '../repositories/users.js';
+import { toMeDto } from '../me.js';
+import { findUserById, listUsers, updateClubs } from '../repositories/users.js';
 import { clubFeedSchema, clubIdsSchema } from '../validation.js';
 
 export const clubsRouter = Router();
@@ -39,7 +40,7 @@ clubsRouter.put('/mine', async (req, res) => {
     if (!club) throw new HttpError(400, `Unknown club ${id}`);
     return { id: club.id, name: club.name };
   });
-  res.json(toSelfDto(await updateClubs(currentUser(req).userId, clubs)));
+  res.json(await toMeDto(await updateClubs(currentUser(req).userId, clubs)));
 });
 
 /** Runs `fn` over `items`, at most `limit` at a time. */

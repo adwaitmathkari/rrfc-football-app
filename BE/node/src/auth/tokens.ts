@@ -3,7 +3,7 @@ import type { Response } from 'express';
 import { config } from '../config.js';
 import { HttpError } from '../errors.js';
 import type { Role, User } from '../repositories/users.js';
-import { toSelfDto } from '../repositories/users.js';
+import { toMeDto } from '../me.js';
 
 export interface AuthClaims {
   userId: string;
@@ -36,7 +36,8 @@ export function verifyToken(token: string, type: TokenType): AuthClaims {
 }
 
 /** Sets the refresh cookie and returns the access token + user, used by login/register/refresh. */
-export function sendSession(res: Response, user: User, status = 200): void {
+export async function sendSession(res: Response, user: User, status = 200): Promise<void> {
+  const me = await toMeDto(user);
   res.cookie(REFRESH_COOKIE, sign(user, 'refresh'), {
     httpOnly: true,
     secure: config.cookieSecure,
@@ -44,7 +45,7 @@ export function sendSession(res: Response, user: User, status = 200): void {
     path: REFRESH_COOKIE_PATH,
     maxAge: config.jwt.refreshTtlSeconds * 1000,
   });
-  res.status(status).json({ accessToken: sign(user, 'access'), user: toSelfDto(user) });
+  res.status(status).json({ accessToken: sign(user, 'access'), user: me });
 }
 
 export function clearSession(res: Response): void {

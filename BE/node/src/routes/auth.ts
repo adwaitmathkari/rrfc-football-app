@@ -46,7 +46,7 @@ authRouter.post('/register', authLimiter, async (req, res) => {
   };
   await createUser(user);
   await requestRatingQuietly(user.id, 'new');
-  sendSession(res, user, 201);
+  await sendSession(res, user, 201);
 });
 
 authRouter.post('/login', authLimiter, async (req, res) => {
@@ -55,7 +55,7 @@ authRouter.post('/login', authLimiter, async (req, res) => {
   const valid = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
   if (!user || !valid) throw new HttpError(401, 'Invalid email or password');
   if (user.status !== 'active') throw new HttpError(403, 'Account is inactive');
-  sendSession(res, user);
+  await sendSession(res, user);
 });
 
 authRouter.post('/refresh', async (req, res) => {
@@ -67,7 +67,7 @@ authRouter.post('/refresh', async (req, res) => {
     clearSession(res);
     throw new HttpError(401, 'Session is no longer valid');
   }
-  sendSession(res, user);
+  await sendSession(res, user);
 });
 
 authRouter.post('/logout', (_req, res) => {

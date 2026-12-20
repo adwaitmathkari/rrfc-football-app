@@ -23,35 +23,37 @@ import {
 } from '@mui/material';
 import { useState } from 'react';
 import { api } from '../api/endpoints';
-import type { PublicUser, StatsColumn } from '../api/types';
+import type { Feature, PublicUser, StatsColumn } from '../api/types';
 import { FormGuide } from '../components/FormGuide';
 import { PositionBadges } from '../components/PositionBadges';
 import { TeammatesRivals } from '../components/TeammatesRivals';
 import { useAuth } from '../context/AuthContext';
 import { useLoad, usePastGameStats, useUsers } from '../hooks/useLoad';
 import { errorMessage } from '../utils/format';
-import { isAdmin } from '../utils/roles';
+import { can, isAdmin } from '../utils/roles';
 
 /** In the order they appear in the table. */
-const OPTIONS: { key: StatsColumn; label: string; hint: string }[] = [
+const OPTIONS: { key: StatsColumn; label: string; hint: string; needs?: Feature }[] = [
   { key: 'positions', label: 'Positions', hint: 'Preferred positions' },
-  { key: 'rating', label: 'Rating', hint: 'Base from the admins plus form' },
-  { key: 'form', label: 'Form', hint: 'How results moved the rating lately' },
+  { key: 'rating', label: 'Rating', hint: 'Base from the admins plus form', needs: 'othersRating' },
+  { key: 'form', label: 'Form', hint: 'How results moved the rating lately', needs: 'othersRating' },
+  { key: 'stamina', label: 'Stamina', hint: '1 to 10', needs: 'othersStamina' },
   { key: 'last5', label: 'Last 5 games', hint: 'Wins, draws and losses, newest on the right' },
   { key: 'record', label: 'Wins, losses, draws', hint: 'With games played' },
-  { key: 'motm', label: 'Man of the Match', hint: 'Awards won' },
+  { key: 'motm', label: 'Man of the Match', hint: 'Awards won', needs: 'motmResults' },
 ];
 
 const DEFAULTS: Record<'player' | 'admin', StatsColumn[]> = {
-  player: ['form', 'record'],
+  player: ['form', 'last5', 'record'],
   admin: ['rating', 'form', 'last5', 'record', 'motm'],
 };
 
-type SortKey = 'rating' | 'form' | 'played' | 'wins' | 'losses' | 'draws' | 'motm';
+type SortKey = 'rating' | 'form' | 'stamina' | 'played' | 'wins' | 'losses' | 'draws' | 'motm';
 /** The column that has to be on for each sort */
 const SORT_COLUMN: Record<SortKey, StatsColumn> = {
   rating: 'rating',
   form: 'form',
+  stamina: 'stamina',
   played: 'record',
   wins: 'record',
   losses: 'record',
@@ -73,11 +75,14 @@ export function StatsPage() {
   const [direction, setDirection] = useState<'asc' | 'desc'>('desc');
   const [picking, setPicking] = useState(false);
 
-  const defaults = DEFAULTS[isAdmin(user) ? 'admin' : 'player'];
-  const shown = new Set(user?.statsColumns ?? defaults);
+  // Only columns this user may see
+  const options = OPTIONS.filter((o) => !o.needs || can(user, o.needs));
+  const allowed = (columns: StatsColumn[]) => columns.filter((c) => options.some((o) => o.key === c));
+  const defaults = allowed(DEFAULTS[isAdmin(user) ? 'admin' : 'player']);
+  const shown = new Set(allowed(user?.statsColumns ?? defaults));
   const on = (c: StatsColumn) => shown.has(c);
   // If the sorted column was switched off, sort by the first one that's left
-  const firstSort = (['wins', 'rating', 'form', 'motm'] as SortKey[]).find((k) => on(SORT_COLUMN[k]));
+  const firstSort = (['wins', 'rating', 'form', 'stamina', 'motm'] as SortKey[]).find((k) => on(SORT_COLUMN[k]));
   const activeSort: SortKey | undefined = on(SORT_COLUMN[sortKey]) ? sortKey : firstSort;
 
   const value = (u: PublicUser, key: SortKey): number => {
@@ -87,6 +92,8 @@ export function StatsPage() {
         return r?.rating ?? 0;
       case 'form':
         return r?.form ?? 0;
+      case 'stamina':
+        return u.stamina ?? 0;
       case 'played':
         return u.wins + u.losses + u.draws;
       case 'motm':
@@ -139,6 +146,7 @@ export function StatsPage() {
               {on('positions') && <TableCell>Pos</TableCell>}
               {on('rating') && head('rating', 'Rating', 'Base from the admins plus form')}
               {on('form') && head('form', 'Form', 'How results moved the rating lately')}
+              {on('stamina') && head('stamina', 'Stamina', '1 to 10')}
               {on('last5') && (
                 <TableCell align="center" title="Last 5 games, newest on the right">
                   Last 5
@@ -204,6 +212,7 @@ export function StatsPage() {
                       {r ? signed(r.form) : '–'}
                     </TableCell>
                   )}
+                  {on('stamina') && <TableCell align="right">{u.stamina ?? '–'}</TableCell>}
                   {on('last5') && (
                     <TableCell align="center" sx={{ whiteSpace: 'nowrap' }}>
                       <FormGuide outcomes={form.get(u.id)} />
@@ -230,10 +239,11 @@ export function StatsPage() {
         </Typography>
       )}
 
-      <TeammatesRivals users={users} games={games} defaultId={user?.id} />
+      {can(user, 'teammates') && <TeammatesRivals users={users} games={games} defaultId={user?.id} />}
 
       {picking && user && (
         <ColumnsSheet
+          options={options}
           initial={[...shown]}
           defaults={defaults}
           onClose={() => setPicking(false)}
@@ -246,11 +256,13 @@ export function StatsPage() {
 
 /** Bottom sheet with a switch per column. Saved to the account, so it's the same on every device. */
 function ColumnsSheet({
+  options,
   initial,
   defaults,
   onClose,
   onSave,
 }: {
+  options: typeof OPTIONS;
   initial: StatsColumn[];
   defaults: StatsColumn[];
   onClose: () => void;
@@ -271,7 +283,7 @@ function ColumnsSheet({
     setSaving(true);
     setError(null);
     try {
-      await onSave(OPTIONS.map((o) => o.key).filter((k) => picked.has(k)));
+      await onSave(options.map((o) => o.key).filter((k) => picked.has(k)));
       onClose();
     } catch (err) {
       setError(errorMessage(err));
@@ -297,7 +309,7 @@ function ColumnsSheet({
             <ListItemText primary="Name" secondary="Always shown" />
             <Switch checked disabled />
           </ListItem>
-          {OPTIONS.map((o) => (
+          {options.map((o) => (
             <ListItem key={o.key} disableGutters>
               <ListItemText primary={o.label} secondary={o.hint} />
               <Switch checked={picked.has(o.key)} onChange={() => toggle(o.key)} slotProps={{ input: { 'aria-label': o.label } }} />
