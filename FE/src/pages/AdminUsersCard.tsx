@@ -1,5 +1,5 @@
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
-import EditIcon from '@mui/icons-material/Edit';
 import PersonAddIcon from '@mui/icons-material/PersonAdd';
 import {
   Alert,
@@ -14,13 +14,11 @@ import {
   DialogContentText,
   DialogTitle,
   IconButton,
+  List,
+  ListItem,
+  ListItemButton,
+  ListItemText,
   Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
   TextField,
   Tooltip,
   Typography,
@@ -28,15 +26,19 @@ import {
 import { type FormEvent, useState } from 'react';
 import { api } from '../api/endpoints';
 import type { Position, User } from '../api/types';
-import { PositionBadges } from '../components/PositionBadges';
+import { POSITION_META, PositionBadges } from '../components/PositionBadges';
 import { PositionsEditor } from '../components/PositionsEditor';
+import { PAGE, ShowMore } from '../components/ShowMore';
 import { StaminaSelect } from '../components/StaminaSelect';
 import { useAuth } from '../context/AuthContext';
 import { useLoad } from '../hooks/useLoad';
 import { errorMessage } from '../utils/format';
 import { can, isSuperAdmin } from '../utils/roles';
 
-/** User list for admins. Only a super admin can reset passwords and grant/revoke admin. */
+const roleLabel = (u: User) =>
+  u.guest ? 'Guest' : { user: 'Player', admin: 'Admin', superadmin: 'Super admin' }[u.role];
+
+/** User list for admins: tap someone for their details and actions. Only a super admin can reset passwords and grant/revoke admin. */
 export function AdminUsersCard() {
   const { user: me, setUser } = useAuth();
   const superAdmin = isSuperAdmin(me);
@@ -49,11 +51,25 @@ export function AdminUsersCard() {
   const [deletingUser, setDeletingUser] = useState<User | null>(null);
   const [positionsUser, setPositionsUser] = useState<User | null>(null);
 
+  const [openedId, setOpenedId] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [shown, setShown] = useState(PAGE);
+
+  // Looked up by id, so the open user follows every save
+  const opened = users?.find((u) => u.id === openedId);
+  const found = (users ?? []).filter((u) => u.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const canChange = (u: User) => superAdmin && u.role !== 'superadmin' && u.id !== me?.id;
+  const open = (id: string) => {
+    setActionError(null);
+    setOpenedId(id);
+  };
+
   const remove = async (user: User) => {
     setDeletingUser(null);
     setActionError(null);
     try {
       await api.deleteUser(user.id);
+      setOpenedId(null);
       await reload();
     } catch (err) {
       setActionError(errorMessage(err));
@@ -90,87 +106,116 @@ export function AdminUsersCard() {
             Add guest player
           </Button>
         </Stack>
-        {loading && <CircularProgress size={24} />}
-        {(error || actionError) && <Alert severity="error">{error ?? actionError}</Alert>}
+        {loading && !users && <CircularProgress size={24} />}
+        {error && <Alert severity="error">{error}</Alert>}
         {users && (
-          <TableContainer>
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell>Name</TableCell>
-                  <TableCell>Email</TableCell>
-                  <TableCell>Phone</TableCell>
-                  <TableCell>Positions</TableCell>
-                  {seesStamina && <TableCell>Stamina</TableCell>}
-                  <TableCell>Role</TableCell>
-                  <TableCell>Status</TableCell>
-                  <TableCell align="right" />
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {users.map((u) => (
-                  <TableRow key={u.id}>
-                    <TableCell>
-                      {u.name}
-                      {u.guest && <Chip size="small" variant="outlined" label="Guest" sx={{ ml: 1 }} />}
-                    </TableCell>
-                    <TableCell>{u.email ?? '—'}</TableCell>
-                    <TableCell>{u.phone ?? '—'}</TableCell>
-                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                      <PositionBadges positions={u.positions} />
-                      <IconButton
-                        size="small"
-                        aria-label={`Edit positions for ${u.name}`}
-                        onClick={() => setPositionsUser(u)}
-                        sx={{ ml: 0.5 }}
-                      >
-                        <EditIcon fontSize="small" />
-                      </IconButton>
-                    </TableCell>
-                    {seesStamina && (
-                      <TableCell>
-                        <StaminaSelect
-                          value={u.stamina ?? null}
-                          label={`Stamina for ${u.name}`}
-                          onSave={async (stamina) => {
-                            const saved = await api.setStamina(u.id, stamina);
-                            setUsers((list) => list?.map((x) => (x.id === saved.id ? saved : x)));
-                            // Your own row: keep Me in step
-                            if (me && saved.id === me.id) setUser({ ...me, stamina: saved.stamina });
-                          }}
-                        />
-                      </TableCell>
-                    )}
-                    <TableCell>
-                      {u.role}
-                      {superAdmin && !u.guest && u.role !== 'superadmin' && u.id !== me?.id && (
-                        <Button size="small" sx={{ ml: 1 }} onClick={() => void toggleAdmin(u)}>
-                          {u.role === 'admin' ? 'Remove admin' : 'Make admin'}
-                        </Button>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <Chip size="small" label={u.status} color={u.status === 'active' ? 'success' : 'default'} />
-                    </TableCell>
-                    <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                      {superAdmin && !u.guest && (
-                        <Button size="small" onClick={() => setConfirmUser(u)}>
-                          Reset password
-                        </Button>
-                      )}
-                      {superAdmin && u.role !== 'superadmin' && u.id !== me?.id && (
-                        <Button size="small" color="error" onClick={() => setDeletingUser(u)}>
-                          Delete
-                        </Button>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
+          <>
+            <TextField
+              size="small"
+              fullWidth
+              type="search"
+              placeholder="Search by name"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              slotProps={{ htmlInput: { 'aria-label': 'Search users by name' } }}
+            />
+            <List disablePadding sx={{ mt: 1, mx: -1 }}>
+              {found.slice(0, shown).map((u, i) => (
+                <ListItemButton
+                  key={u.id}
+                  divider={i < Math.min(shown, found.length) - 1}
+                  onClick={() => open(u.id)}
+                  sx={{ px: 1, gap: 1 }}
+                >
+                  <ListItemText
+                    primary={u.name}
+                    secondary={`${roleLabel(u)}${seesStamina ? ` · Stamina ${u.stamina ?? 'not set'}` : ''}`}
+                    slotProps={{ primary: { sx: { overflowWrap: 'anywhere' } } }}
+                  />
+                  <PositionBadges positions={u.positions} />
+                  <ChevronRightIcon color="action" />
+                </ListItemButton>
+              ))}
+            </List>
+            {found.length === 0 && <Typography color="text.secondary">No one by that name.</Typography>}
+            <ShowMore total={found.length} shown={shown} onMore={() => setShown(shown + PAGE)} />
+          </>
         )}
       </CardContent>
+
+      {opened && (
+        <Dialog open onClose={() => setOpenedId(null)} fullWidth maxWidth="xs">
+          <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{opened.name}</DialogTitle>
+          <DialogContent>
+            {actionError && <Alert severity="error">{actionError}</Alert>}
+            <List disablePadding>
+              {!opened.guest && (
+                <>
+                  <ListItem disableGutters divider>
+                    <ListItemText primary="Email" secondary={opened.email ?? '—'} slotProps={{ secondary: { sx: { overflowWrap: 'anywhere' } } }} />
+                  </ListItem>
+                  <ListItem disableGutters divider>
+                    <ListItemText primary="Phone" secondary={opened.phone ?? '—'} />
+                  </ListItem>
+                </>
+              )}
+              <ListItem disableGutters divider>
+                <ListItemText primary="Status" />
+                <Chip size="small" label={opened.status} color={opened.status === 'active' ? 'success' : 'default'} />
+              </ListItem>
+              <ListItem disableGutters divider sx={{ gap: 1 }}>
+                <ListItemText
+                  primary="Positions"
+                  secondary={opened.positions.map((p) => POSITION_META[p].label).join(', ') || 'Not set'}
+                />
+                <Button size="small" variant="outlined" onClick={() => setPositionsUser(opened)} aria-label="Change positions">
+                  Change
+                </Button>
+              </ListItem>
+              {seesStamina && (
+                <ListItem disableGutters divider sx={{ gap: 1 }}>
+                  <ListItemText primary="Stamina" />
+                  <StaminaSelect
+                    value={opened.stamina}
+                    label={`Stamina for ${opened.name}`}
+                    onSave={async (stamina) => {
+                      const saved = await api.setStamina(opened.id, stamina);
+                      setUsers((list) => list?.map((x) => (x.id === saved.id ? saved : x)));
+                      // Your own row: keep Me in step
+                      if (me && saved.id === me.id) setUser({ ...me, stamina: saved.stamina });
+                    }}
+                  />
+                </ListItem>
+              )}
+              <ListItem disableGutters sx={{ gap: 1 }}>
+                <ListItemText primary="Role" secondary={roleLabel(opened)} />
+                {canChange(opened) && !opened.guest && (
+                  <Button size="small" variant="outlined" onClick={() => void toggleAdmin(opened)}>
+                    {opened.role === 'admin' ? 'Remove admin' : 'Make admin'}
+                  </Button>
+                )}
+              </ListItem>
+            </List>
+            {superAdmin && (
+              <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
+                {!opened.guest && (
+                  <Button size="small" variant="outlined" onClick={() => setConfirmUser(opened)}>
+                    Reset password
+                  </Button>
+                )}
+                {canChange(opened) && (
+                  <Button size="small" variant="outlined" color="error" onClick={() => setDeletingUser(opened)}>
+                    Delete
+                  </Button>
+                )}
+              </Stack>
+            )}
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setOpenedId(null)}>Done</Button>
+          </DialogActions>
+        </Dialog>
+      )}
 
       <Dialog open={confirmUser !== null} onClose={() => setConfirmUser(null)}>
         <DialogTitle>Reset password?</DialogTitle>
