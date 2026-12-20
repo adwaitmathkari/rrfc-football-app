@@ -26,7 +26,13 @@ export type Visibility = Record<Feature, Audience>;
 
 export interface User {
   id: string;
+  /** The name everyone sees: the nickname if they use it, else their own name */
   name: string;
+  realName: string;
+  nickname: string | null;
+  useNickname: boolean;
+  /** Has confirmed how their name shows; until then the app asks */
+  nameChecked: boolean;
   /** null for guest players */
   email: string | null;
   /** null for guest players */

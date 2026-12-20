@@ -31,7 +31,16 @@ export const api = {
   logout: () => request<void>('POST', '/api/auth/logout'),
 
   me: () => request<User>('GET', '/api/users/me'),
-  updateMe: (changes: { name?: string; positions?: Position[]; stamina?: number | null; statsColumns?: StatsColumn[] }) => request<User>('PATCH', '/api/users/me', changes),
+  updateMe: (changes: {
+    name?: string;
+    /** '' removes it */
+    nickname?: string;
+    useNickname?: boolean;
+    nameChecked?: true;
+    positions?: Position[];
+    stamina?: number | null;
+    statsColumns?: StatsColumn[];
+  }) => request<User>('PATCH', '/api/users/me', changes),
   changePassword: (currentPassword: string, newPassword: string) =>
     request<void>('POST', '/api/users/me/password', { currentPassword, newPassword }),
   myGames: () => request<Game[]>('GET', '/api/users/me/games'),

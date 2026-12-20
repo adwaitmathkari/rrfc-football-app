@@ -3,7 +3,7 @@ import { currentUser, requireAdmin } from '../auth/middleware.js';
 import { HttpError } from '../errors.js';
 import { requireFeature } from '../me.js';
 import { type GroupSettings, getSettings, updateSettings } from '../repositories/settings.js';
-import { findUserById, type Role } from '../repositories/users.js';
+import { displayName, findUserById, type Role } from '../repositories/users.js';
 import { DEFAULT_TEAM_SETTINGS } from '../teams.js';
 import { nowIso } from '../time.js';
 import { settingsSchema } from '../validation.js';
@@ -22,7 +22,7 @@ async function toSettingsDto(s: GroupSettings, role: Role) {
   const by = savedBy ? await findUserById(savedBy) : undefined;
   return {
     ...base,
-    teams: { ...teams, defaults: DEFAULT_TEAM_SETTINGS, saved: savedAt ? { by: by?.name ?? 'An admin', at: savedAt } : null },
+    teams: { ...teams, defaults: DEFAULT_TEAM_SETTINGS, saved: savedAt ? { by: by ? displayName(by) : 'An admin', at: savedAt } : null },
   };
 }
 

@@ -4,7 +4,6 @@ import StarIcon from '@mui/icons-material/Star';
 import TimerIcon from '@mui/icons-material/Timer';
 import {
   Alert,
-  Box,
   Button,
   Card,
   CardContent,
@@ -225,12 +224,16 @@ export function RatingPanelIntro({ count, onClose }: { count: number; onClose: (
   );
 }
 
+/** Same tile as Group settings and Manage users, so Admin looks alike with nothing to do. */
 export function TasksEmpty() {
   return (
-    <Box sx={{ py: 1 }}>
-      <Typography variant="body2" color="text.secondary">
-        All done. Nothing needs you right now.
-      </Typography>
-    </Box>
+    <Card>
+      <CardContent>
+        <Typography variant="h6">Tasks</Typography>
+        <Typography variant="body2" color="text.secondary">
+          All done. Nothing needs you right now.
+        </Typography>
+      </CardContent>
+    </Card>
   );
 }

@@ -42,6 +42,11 @@ export const STATS_COLUMNS = ['positions', 'rating', 'form', 'stamina', 'last5',
 export const updateProfileSchema = z
   .object({
     name: nameSchema.optional(),
+    /** Empty or null removes it */
+    nickname: z.string().trim().max(30).nullable().transform((n) => n || null).optional(),
+    useNickname: z.boolean().optional(),
+    /** "Looks good" on the name pop-up */
+    nameChecked: z.literal(true).optional(),
     positions: positionsSchema.optional(),
     stamina: staminaSchema.optional(),
     statsColumns: z
@@ -52,7 +57,7 @@ export const updateProfileSchema = z
   })
   .refine(
     (p) => Object.values(p).some((v) => v !== undefined),
-    'name, positions, stamina or statsColumns is required',
+    'nothing to change',
   );
 
 export const MAX_CLUBS = 5;
