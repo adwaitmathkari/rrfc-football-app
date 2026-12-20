@@ -1,32 +1,21 @@
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import CloseIcon from '@mui/icons-material/Close';
 import EditIcon from '@mui/icons-material/Edit';
 import GroupsIcon from '@mui/icons-material/Groups';
 import PlaceIcon from '@mui/icons-material/Place';
 import StadiumIcon from '@mui/icons-material/Stadium';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
-import {
-  Box,
-  Button,
-  Card,
-  CardContent,
-  IconButton,
-  Link,
-  Stack,
-  type Theme,
-  Typography,
-  useMediaQuery,
-} from '@mui/material';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { Box, Button, Dialog, DialogContent, DialogTitle, IconButton, Link, Stack, Typography } from '@mui/material';
+import { useState } from 'react';
 import type { DirectoryEntry, Game, PublicUser } from '../api/types';
-import { GAME_TILE } from '../theme';
 import { formatDate, type Team, teamsComplete } from '../utils/format';
 import { type Half, spotCount, spotName, spotsOf } from '../utils/half';
-import { gameShareText, shareToWhatsApp } from '../utils/share';
 import { mapsLink } from '../utils/upi';
 import { LineupDialog } from './LineupDialog';
 import { MotmLine } from './MotmVoteCard';
 import { PositionDot } from './PositionBadges';
 import { RematchChip } from './RematchChip';
+import { ShareDialog } from './ShareDialog';
 import { TeamChip } from './TeamChip';
 
 interface Props {
@@ -35,90 +24,58 @@ interface Props {
   userOf: (userId: string) => PublicUser | undefined;
   /** Directory turf the game is linked to, for its current name and directions */
   turf?: DirectoryEntry;
-  highlighted?: boolean;
+  onClose: () => void;
   onEdit?: () => void;
   onPickTeams?: () => void;
   /** For members, who can try out teams but not save them */
   onSuggestTeams?: () => void;
-  canSeeLineup?: boolean;
+  canSeeLineup: boolean;
 }
 
-export function GameCard({
-  game,
-  nameOf,
-  userOf,
-  turf,
-  highlighted = false,
-  onEdit,
-  onPickTeams,
-  onSuggestTeams,
-  canSeeLineup = true,
-}: Props) {
-  const ref = useRef<HTMLDivElement>(null);
+/** Everything about one game: score, teams, and what you can do with it. Opened from the lists on Games. */
+export function GameDialog({ game, nameOf, userOf, turf, onClose, onEdit, onPickTeams, onSuggestTeams, canSeeLineup }: Props) {
   const teamsPicked = teamsComplete(game);
   const unassigned = game.players.filter((id) => !game.team1.includes(id) && !game.team2.includes(id));
-  const [lineup, setLineup] = useState(false);
-
-  useEffect(() => {
-    if (highlighted) ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }, [highlighted]);
+  const [open, setOpen] = useState<'lineup' | 'share' | null>(null);
 
   return (
-    <Card
-      ref={ref}
-      variant="outlined"
-      sx={highlighted ? { ...GAME_TILE, borderColor: 'secondary.main', borderWidth: 2 } : GAME_TILE}
-    >
-      <CardContent>
+    <Dialog open onClose={onClose} fullWidth maxWidth="sm">
+      <DialogTitle sx={{ pr: 7, pb: 1 }}>
+        {formatDate(game.date)}
+        <IconButton onClick={onClose} aria-label="Close" sx={{ position: 'absolute', right: 12, top: 12 }}>
+          <CloseIcon />
+        </IconButton>
+      </DialogTitle>
+      <DialogContent>
         <Stack spacing={2}>
-          <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
-            <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-              <Typography variant="h6">
-                {formatDate(game.date)} · {game.timeFrom}–{game.timeTo}
-              </Typography>
-              <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', color: 'text.secondary' }}>
-                <PlaceIcon fontSize="small" />
-                {turf ? (
-                  <Link variant="body2" href={mapsLink(turf)} target="_blank" rel="noopener" color="inherit">
-                    {turf.name}
-                  </Link>
-                ) : (
-                  <Typography variant="body2">{game.location}</Typography>
-                )}
-              </Stack>
-              <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-                <Typography variant="caption" color="text.secondary">
-                  Match #{game.id.slice(0, 8)}
+          <Box>
+            <Typography>
+              {game.timeFrom}–{game.timeTo}
+            </Typography>
+            <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', color: 'text.secondary' }}>
+              <PlaceIcon fontSize="small" />
+              {turf ? (
+                <Link variant="body2" href={mapsLink(turf)} target="_blank" rel="noopener" color="inherit">
+                  {turf.name}
+                </Link>
+              ) : (
+                <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+                  {game.location}
                 </Typography>
-                {game.rematchOf && <RematchChip rematchOf={game.rematchOf} />}
-              </Stack>
-            </Box>
-            <Stack direction="row" spacing={0.5} sx={{ flexShrink: 0 }}>
-              <CardAction
-                label="Share"
-                icon={<WhatsAppIcon />}
-                color="success"
-                onClick={() =>
-                  shareToWhatsApp(gameShareText(game, nameOf, turf))
-                }
-              />
-              {teamsPicked && canSeeLineup && <CardAction label="Lineup" icon={<StadiumIcon />} onClick={() => setLineup(true)} />}
-              {onPickTeams && <CardAction label="Teams" icon={<GroupsIcon />} onClick={onPickTeams} />}
-              {onEdit && <CardAction label="Edit" icon={<EditIcon />} onClick={onEdit} />}
+              )}
             </Stack>
-          </Stack>
-
-          <Typography variant="h5" sx={{ textAlign: 'center' }}>
-            {game.score ? (
-              <>
-                Blue <strong>{game.score.team1}</strong> – <strong>{game.score.team2}</strong> White
-              </>
-            ) : (
-              <Typography component="span" color="text.secondary">
-                Blue vs White
-              </Typography>
+            {game.rematchOf && (
+              <Box sx={{ mt: 1 }}>
+                <RematchChip rematchOf={game.rematchOf} />
+              </Box>
             )}
-          </Typography>
+          </Box>
+
+          {game.score && (
+            <Typography variant="h5" sx={{ textAlign: 'center' }}>
+              Blue <strong>{game.score.team1}</strong> – <strong>{game.score.team2}</strong> White
+            </Typography>
+          )}
           {game.motm && (
             <Box sx={{ textAlign: 'center' }}>
               <MotmLine game={game} nameOf={nameOf} />
@@ -159,31 +116,34 @@ export function GameCard({
               </Stack>
             </Box>
           )}
+
+          <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1 }}>
+            <Button size="small" variant="outlined" color="success" startIcon={<WhatsAppIcon />} onClick={() => setOpen('share')}>
+              Share
+            </Button>
+            {teamsPicked && canSeeLineup && (
+              <Button size="small" variant="outlined" startIcon={<StadiumIcon />} onClick={() => setOpen('lineup')}>
+                Lineup
+              </Button>
+            )}
+            {teamsPicked && onPickTeams && (
+              <Button size="small" variant="outlined" startIcon={<GroupsIcon />} onClick={onPickTeams}>
+                Teams
+              </Button>
+            )}
+            {onEdit && (
+              <Button size="small" variant="outlined" startIcon={<EditIcon />} onClick={onEdit}>
+                Edit
+              </Button>
+            )}
+          </Stack>
         </Stack>
-      </CardContent>
-      {lineup && <LineupDialog game={game} nameOf={nameOf} userOf={userOf} turf={turf} onClose={() => setLineup(false)} />}
-    </Card>
-  );
-}
-
-interface CardActionProps {
-  label: string;
-  icon: ReactNode;
-  color?: 'primary' | 'success';
-  onClick: () => void;
-}
-
-/** Text button on wider screens, icon-only on phones so the date line isn't squeezed. */
-function CardAction({ label, icon, color = 'primary', onClick }: CardActionProps) {
-  const compact = useMediaQuery((theme: Theme) => theme.breakpoints.down('sm'));
-  return compact ? (
-    <IconButton size="small" color={color} aria-label={label} onClick={onClick}>
-      {icon}
-    </IconButton>
-  ) : (
-    <Button size="small" color={color} startIcon={icon} onClick={onClick}>
-      {label}
-    </Button>
+      </DialogContent>
+      {open === 'lineup' && (
+        <LineupDialog game={game} nameOf={nameOf} userOf={userOf} turf={turf} onClose={() => setOpen(null)} />
+      )}
+      {open === 'share' && <ShareDialog game={game} nameOf={nameOf} turf={turf} onClose={() => setOpen(null)} />}
+    </Dialog>
   );
 }
 

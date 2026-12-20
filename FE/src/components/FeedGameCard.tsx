@@ -2,14 +2,14 @@ import GroupsIcon from '@mui/icons-material/Groups';
 import PlaceIcon from '@mui/icons-material/Place';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import { Box, Card, CardActionArea, Chip, IconButton, Stack, Tooltip, Typography } from '@mui/material';
+import { useState } from 'react';
 import { Link as RouterLink } from 'react-router';
 import type { DirectoryEntry, Game } from '../api/types';
 import { GAME_TILE } from '../theme';
-import { outcomeFor, relativeDay, teamOf, teamsComplete } from '../utils/format';
-import { spotCount } from '../utils/half';
-import { gameShareText, shareToWhatsApp } from '../utils/share';
+import { outcomeFor, relativeDay, squadLine, teamOf } from '../utils/format';
 import { MotmLine } from './MotmVoteCard';
 import { RematchChip } from './RematchChip';
+import { ShareDialog } from './ShareDialog';
 
 interface Props {
   game: Game;
@@ -23,14 +23,10 @@ const outcomeColor = { W: 'success', L: 'error', D: 'default' } as const;
 
 /** Compact RRFC game for the home feed; tapping it opens the full card on the Games page. */
 export function FeedGameCard({ game, userId, nameOf, turf }: Props) {
+  const [sharing, setSharing] = useState(false);
   const team = teamOf(game, userId);
   const outcome = outcomeFor(game, userId);
-  const inSquad = game.players.includes(userId);
-  const squadLine = game.score
-    ? null
-    : teamsComplete(game)
-      ? `Blue ${spotCount(game.team1, game.half)} v White ${spotCount(game.team2, game.half)}${team ? ` · you're ${team === 'blue' ? 'Blue' : 'White'}` : ''}`
-      : `Squad of ${game.players.length} · teams not picked${inSquad ? " · you're in" : ''}`;
+  const you = team ? ` · you're ${team === 'blue' ? 'Blue' : 'White'}` : game.players.includes(userId) ? " · you're in" : '';
 
   return (
     <Card variant="outlined" sx={{ ...GAME_TILE, borderColor: 'primary.main', borderWidth: 1.5 }}>
@@ -55,7 +51,7 @@ export function FeedGameCard({ game, userId, nameOf, turf }: Props) {
           ) : (
             <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', my: 0.25, color: 'text.secondary' }}>
               <GroupsIcon fontSize="small" />
-              <Typography variant="body2">{squadLine}</Typography>
+              <Typography variant="body2">{squadLine(game) + you}</Typography>
             </Stack>
           )}
           <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', color: 'text.secondary' }}>
@@ -71,15 +67,14 @@ export function FeedGameCard({ game, userId, nameOf, turf }: Props) {
             <IconButton
               color="success"
               aria-label="Share to WhatsApp"
-              onClick={() =>
-                shareToWhatsApp(gameShareText(game, nameOf, turf))
-              }
+              onClick={() => setSharing(true)}
             >
               <WhatsAppIcon />
             </IconButton>
           </Tooltip>
         </Box>
       </Stack>
+      {sharing && <ShareDialog game={game} nameOf={nameOf} turf={turf} onClose={() => setSharing(false)} />}
     </Card>
   );
 }
