@@ -57,7 +57,9 @@ export function AdminUsersCard() {
 
   // Looked up by id, so the open user follows every save
   const opened = users?.find((u) => u.id === openedId);
-  const found = (users ?? []).filter((u) => u.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const found = (users ?? []).filter((u) =>
+    [u.name, u.realName, u.nickname].some((n) => n?.toLowerCase().includes(query.trim().toLowerCase())),
+  );
   const canChange = (u: User) => superAdmin && u.role !== 'superadmin' && u.id !== me?.id;
   const open = (id: string) => {
     setActionError(null);
@@ -151,6 +153,17 @@ export function AdminUsersCard() {
             <List disablePadding>
               {!opened.guest && (
                 <>
+                  <ListItem disableGutters divider>
+                    <ListItemText
+                      primary="Name"
+                      secondary={
+                        opened.nickname
+                          ? `${opened.realName} · nickname ${opened.nickname}${opened.useNickname ? '' : ' (not used)'}`
+                          : opened.realName
+                      }
+                      slotProps={{ secondary: { sx: { overflowWrap: 'anywhere' } } }}
+                    />
+                  </ListItem>
                   <ListItem disableGutters divider>
                     <ListItemText primary="Email" secondary={opened.email ?? '—'} slotProps={{ secondary: { sx: { overflowWrap: 'anywhere' } } }} />
                   </ListItem>

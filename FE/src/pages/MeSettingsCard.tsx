@@ -8,34 +8,57 @@ import {
   Button,
   Card,
   CardContent,
+  Checkbox,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControlLabel,
   List,
   ListItem,
   ListItemButton,
   ListItemText,
+  Stack,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
   Typography,
   useColorScheme,
 } from '@mui/material';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import { api } from '../api/endpoints';
 import type { User } from '../api/types';
 import { ChangePasswordDialog } from '../components/ChangePasswordDialog';
 import { ConfirmLogout } from '../components/ConfirmLogout';
+import { EDIT_NAME } from '../components/NameCheckDialog';
 import { useAuth } from '../context/AuthContext';
 import { errorMessage } from '../utils/format';
 
 /** Account details and things people change once in a while; last on Me on purpose. */
 export function MeSettingsCard({ user }: { user: User }) {
   const { logout } = useAuth();
-  const [dialog, setDialog] = useState<'name' | 'password' | null>(null);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const card = useRef<HTMLDivElement>(null);
+  // The name pop-up (NameCheckDialog) sends people here to edit their name
+  const sentToName = location.state === EDIT_NAME;
+  const [dialog, setDialog] = useState<'name' | 'password' | null>(sentToName ? 'name' : null);
+
+  useEffect(() => {
+    if (!sentToName) return;
+    setDialog('name');
+    // Forget it, so a reload doesn't open the form again
+    void navigate('.', { replace: true });
+  }, [sentToName, navigate]);
+
+  const closeName = () => {
+    setDialog(null);
+    card.current?.scrollIntoView({ block: 'center' });
+  };
+
   return (
-    <Card>
+    <Card ref={card}>
       <CardContent>
         <Typography variant="h6" gutterBottom>
           Settings
@@ -43,7 +66,11 @@ export function MeSettingsCard({ user }: { user: User }) {
         <AppearanceSwitch />
         <List disablePadding sx={{ mt: 1, mx: -1 }}>
           <ListItemButton divider onClick={() => setDialog('name')} sx={{ px: 1 }}>
-            <ListItemText primary="Name" secondary={user.name} />
+            <ListItemText
+              primary="Name"
+              secondary={user.useNickname ? `${user.realName} · shown as ${user.name}` : user.realName}
+              slotProps={{ secondary: { sx: { overflowWrap: 'anywhere' } } }}
+            />
             <ChevronRightIcon color="action" />
           </ListItemButton>
           <ListItem divider sx={{ px: 1 }}>
@@ -65,24 +92,28 @@ export function MeSettingsCard({ user }: { user: User }) {
           </ConfirmLogout>
         </List>
       </CardContent>
-      {dialog === 'name' && <NameDialog current={user.name} onClose={() => setDialog(null)} />}
+      {dialog === 'name' && <NameDialog user={user} onClose={closeName} />}
       <ChangePasswordDialog open={dialog === 'password'} onClose={() => setDialog(null)} />
     </Card>
   );
 }
 
-function NameDialog({ current, onClose }: { current: string; onClose: () => void }) {
+function NameDialog({ user, onClose }: { user: User; onClose: () => void }) {
   const { setUser } = useAuth();
-  const [name, setName] = useState(current);
+  const [name, setName] = useState(user.realName);
+  const [nickname, setNickname] = useState(user.nickname ?? '');
+  const [useNickname, setUseNickname] = useState(user.useNickname);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const hasNickname = nickname.trim() !== '';
+  const usesNickname = hasNickname && useNickname;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setError(null);
     try {
-      setUser(await api.updateMe({ name: name.trim() }));
+      setUser(await api.updateMe({ name: name.trim(), nickname: nickname.trim(), useNickname: usesNickname }));
       onClose();
     } catch (err) {
       setError(errorMessage(err));
@@ -95,16 +126,33 @@ function NameDialog({ current, onClose }: { current: string; onClose: () => void
       <form onSubmit={submit}>
         <DialogTitle>Your name</DialogTitle>
         <DialogContent>
-          {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-          <TextField
-            label="Name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            slotProps={{ htmlInput: { maxLength: 50 } }}
-            sx={{ mt: 1 }}
-            fullWidth
-            autoFocus
-          />
+          <Stack spacing={2} sx={{ pt: 1 }}>
+            {error && <Alert severity="error">{error}</Alert>}
+            <TextField
+              label="Name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              slotProps={{ htmlInput: { maxLength: 50 } }}
+              required
+              fullWidth
+            />
+            <TextField
+              label="Nickname (optional)"
+              value={nickname}
+              onChange={(e) => setNickname(e.target.value)}
+              slotProps={{ htmlInput: { maxLength: 30 } }}
+              fullWidth
+            />
+            <FormControlLabel
+              disabled={!hasNickname}
+              control={<Checkbox checked={usesNickname} onChange={(e) => setUseNickname(e.target.checked)} />}
+              label="Use my nickname in the app"
+            />
+            <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+              Everyone sees you as <strong>{(usesNickname ? nickname : name).trim() || '…'}</strong>. Admins can always see
+              your name.
+            </Typography>
+          </Stack>
         </DialogContent>
         <DialogActions>
           <Button onClick={onClose}>Cancel</Button>

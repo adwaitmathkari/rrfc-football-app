@@ -6,8 +6,10 @@ import { checkIdParam, HttpError } from '../errors.js';
 import {
   type User,
   createUser,
+  displayName,
   findUserById,
   listUsers,
+  nameTaken,
   softDeleteUser,
   toSelfDto,
   updatePassword,
@@ -41,13 +43,16 @@ adminRouter.get('/users', async (req, res) => {
   res.json(
     users
       .filter((u) => u.status !== 'deleted')
-      .sort((a, b) => a.name.localeCompare(b.name))
+      .sort((a, b) => displayName(a).localeCompare(displayName(b)))
       .map(toDto),
   );
 });
 
 adminRouter.post('/guests', async (req, res) => {
   const { name } = createGuestSchema.parse(req.body);
+  if (await nameTaken(name, { guests: true })) {
+    throw new HttpError(409, `Someone already shows as “${name}”. Add a surname or initial.`);
+  }
   const now = nowIso();
   const guest: User = {
     id: randomUUID(),

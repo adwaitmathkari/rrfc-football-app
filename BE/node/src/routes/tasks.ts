@@ -4,7 +4,7 @@ import { HttpError } from '../errors.js';
 import { listEntries } from '../repositories/directory.js';
 import { listGames } from '../repositories/games.js';
 import { listTasks } from '../repositories/tasks.js';
-import { addSkippedTask, findUserById, listUsers } from '../repositories/users.js';
+import { addSkippedTask, displayName, findUserById, listUsers, type User } from '../repositories/users.js';
 import { getFeatures } from '../me.js';
 import { computeRatings } from '../ratings.js';
 import { closeAllTasks, closeTask, keepTask, openRateTasks, rateTask, skipTask, tidyTasks } from '../tasks.js';
@@ -17,6 +17,11 @@ const TURF_FIELDS = [
   ['phone', 'booking number'],
   ['price', 'price'],
 ] as const;
+
+const nameIn = (users: User[]) => (id: string) => {
+  const user = users.find((u) => u.id === id);
+  return user ? displayName(user) : 'Someone';
+};
 
 /** Admin to-dos shown on the Admin tab. */
 export const tasksRouter = Router();
@@ -34,7 +39,7 @@ tasksRouter.get('/', async (req, res) => {
     getFeatures(currentUser(req).role),
   ]);
   const ratings = computeRatings(users, games);
-  const nameOf = (id: string) => users.find((u) => u.id === id)?.name ?? 'Someone';
+  const nameOf = nameIn(users);
 
   const playerTasks = tasks
     .filter((t) => t.status === 'open' && t.assignees.includes(me))
@@ -53,7 +58,7 @@ tasksRouter.get('/', async (req, res) => {
         dueAt: t.dueAt,
         player: {
           id: t.playerId,
-          name: player?.name ?? 'Player',
+          name: player ? displayName(player) : 'Player',
           guest: player?.guest ?? false,
           positions: player?.positions ?? [],
           games: r?.games ?? 0,
@@ -136,7 +141,7 @@ ratingsRouter.get('/', async (req, res) => {
   const [users, games, can] = await Promise.all([listUsers(), listGames(), getFeatures(role)]);
   const ratings = computeRatings(users, games);
   const admin = isAdminRole(role);
-  const nameOf = (id: string) => users.find((u) => u.id === id)?.name ?? 'Someone';
+  const nameOf = nameIn(users);
   res.json(
     Object.fromEntries(
       users

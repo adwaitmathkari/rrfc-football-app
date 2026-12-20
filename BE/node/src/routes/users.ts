@@ -4,8 +4,10 @@ import { currentUser } from '../auth/middleware.js';
 import { HttpError } from '../errors.js';
 import { listGames, toGameDto } from '../repositories/games.js';
 import {
+  displayName,
   findUserById,
   listUsers,
+  nameTaken,
   toPublicDto,
   updatePassword,
   updateProfile,
@@ -21,7 +23,7 @@ usersRouter.get('/', async (req, res) => {
   const [users, can] = await Promise.all([listUsers(), getFeatures(role)]);
   res.json(
     users
-      .sort((a, b) => a.name.localeCompare(b.name))
+      .sort((a, b) => displayName(a).localeCompare(displayName(b)))
       .map((u) => ({
         ...toPublicDto(u),
         ...((u.id === userId ? can.ownStamina : can.othersStamina) && { stamina: u.stamina ?? null }),
@@ -35,11 +37,30 @@ usersRouter.get('/me', async (req, res) => {
   res.json(await toMeDto(user));
 });
 
+/** The whole name after this edit. Refused if someone else already shows as it, so teams stay clear. */
+async function checkedName(userId: string, edit: { name?: string; nickname?: string | null; useNickname?: boolean }) {
+  const user = await findUserById(userId);
+  if (!user) throw new HttpError(404, 'User not found');
+  const name = edit.name ?? user.name;
+  const nickname = edit.nickname === undefined ? (user.nickname ?? null) : edit.nickname;
+  const next = { name, nickname, useNickname: nickname !== null && (edit.useNickname ?? user.useNickname ?? false) };
+  const shown = displayName({ ...next, nickname: nickname ?? undefined });
+  if (await nameTaken(shown, { exceptId: userId, guests: false })) {
+    throw new HttpError(409, `Someone else already shows as “${shown}”. Add a surname or initial, or use a nickname.`);
+  }
+  return { ...next, nameChecked: true };
+}
+
 usersRouter.patch('/me', async (req, res) => {
   const changes = updateProfileSchema.parse(req.body);
   const { userId, role } = currentUser(req);
   if (changes.stamina !== undefined) await requireFeature(role, 'ownStamina');
-  const user = await updateProfile(userId, changes);
+  const { name, nickname, useNickname, nameChecked, ...rest } = changes;
+  const nameEdit = [name, nickname, useNickname, nameChecked].some((v) => v !== undefined);
+  const user = await updateProfile(userId, {
+    ...rest,
+    ...(nameEdit && (await checkedName(userId, { name, nickname, useNickname }))),
+  });
   res.json(await toMeDto(user));
 });
 

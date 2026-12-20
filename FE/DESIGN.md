@@ -78,6 +78,7 @@ Me runs from football to admin chores: player card, how you play, match history,
 Settings (appearance, name, email, phone, password, log out) at the bottom.
 The next RRFC game is the one big card (`NextGameCard`, on Home and Games). Other games are one-line rows
 that open the details over the list at `/games/:id`, so the list keeps its place.
+The API's `name` is always the one to show (nickname or own name); `realName` is only for the person and admins.
 Pages under Me (Directory, Polls) keep Me highlighted and show a "← Me" link. Page content keeps
 enough bottom padding to scroll clear of the bar.
 

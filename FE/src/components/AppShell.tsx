@@ -24,6 +24,7 @@ import { useScrolledDown } from '../hooks/useScrolledDown';
 import { glass, HAIRLINE } from '../theme';
 import { isAdmin } from '../utils/roles';
 import { ChangePasswordDialog } from './ChangePasswordDialog';
+import { NameCheckDialog } from './NameCheckDialog';
 
 /** Pages without their own tab; they live under Me */
 const UNDER_ME = ['/directory', '/polls'];
@@ -92,6 +93,7 @@ export function AppShell() {
 
       {/* Closes itself once the password is changed (mustChangePassword becomes false) */}
       {user?.mustChangePassword && <ChangePasswordDialog open forced onClose={() => undefined} />}
+      {user && !user.mustChangePassword && <NameCheckDialog key={user.id} user={user} />}
     </AdminTasksProvider>
   );
 }

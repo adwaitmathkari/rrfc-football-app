@@ -21,7 +21,13 @@ export interface FavouriteClub {
 
 export interface User {
   id: string;
+  /** Their own name. Shown to others only through displayName() */
   name: string;
+  nickname?: string;
+  /** Show the nickname instead of the name everywhere */
+  useNickname?: boolean;
+  /** They've confirmed how their name shows, so the app stops asking */
+  nameChecked?: boolean;
   // email, phone and passwordHash are absent for guest players, who can't log in
   email?: string;
   passwordHash?: string;
@@ -53,6 +59,15 @@ export interface User {
   createdAt: string;
   updatedAt: string;
 }
+
+/** The name everyone sees: the nickname if they chose to use it. */
+export const displayName = (u: Pick<User, 'name' | 'nickname' | 'useNickname'>): string =>
+  u.useNickname && u.nickname ? u.nickname : u.name;
+
+const sameName = (a: string, b: string): boolean => {
+  const plain = (n: string) => n.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+  return plain(a) === plain(b);
+};
 
 export interface RatingVote {
   adminId: string;
@@ -128,6 +143,13 @@ export async function phoneExists(phone: string): Promise<boolean> {
 
 export const listUsers = (): Promise<User[]> => scanAll<User>(tables.users);
 
+/** Whether someone else shows as this name. Members can't rename guests, so guests don't block them. */
+export async function nameTaken(shown: string, by: { exceptId?: string; guests: boolean }): Promise<boolean> {
+  return (await listUsers()).some(
+    (u) => u.id !== by.exceptId && u.status !== 'deleted' && (by.guests || !u.guest) && sameName(displayName(u), shown),
+  );
+}
+
 export async function findUsersByIds(ids: string[]): Promise<User[]> {
   const users: User[] = [];
   for (let i = 0; i < ids.length; i += 100) {
@@ -151,9 +173,18 @@ export async function createUser(user: User): Promise<void> {
 
 export async function updateProfile(
   id: string,
-  changes: { name?: string; positions?: Position[]; stamina?: number | null; statsColumns?: string[] },
+  changes: {
+    name?: string;
+    nickname?: string | null;
+    useNickname?: boolean;
+    nameChecked?: boolean;
+    positions?: Position[];
+    stamina?: number | null;
+    statsColumns?: string[];
+  },
 ): Promise<User> {
   const sets = ['updatedAt = :now'];
+  const removes: string[] = []; // null clears
   const names: Record<string, string> = {};
   const values: Record<string, unknown> = { ':now': nowIso() };
   if (changes.name !== undefined) {
@@ -161,11 +192,25 @@ export async function updateProfile(
     names['#name'] = 'name';
     values[':name'] = changes.name;
   }
+  if (changes.nickname === null) removes.push('nickname');
+  else if (changes.nickname !== undefined) {
+    sets.push('nickname = :nickname');
+    values[':nickname'] = changes.nickname;
+  }
+  if (changes.useNickname !== undefined) {
+    sets.push('useNickname = :useNickname');
+    values[':useNickname'] = changes.useNickname;
+  }
+  if (changes.nameChecked !== undefined) {
+    sets.push('nameChecked = :nameChecked');
+    values[':nameChecked'] = changes.nameChecked;
+  }
   if (changes.positions !== undefined) {
     sets.push('positions = :positions');
     values[':positions'] = changes.positions;
   }
-  if (changes.stamina != null) {
+  if (changes.stamina === null) removes.push('stamina');
+  else if (changes.stamina !== undefined) {
     sets.push('stamina = :stamina');
     values[':stamina'] = changes.stamina;
   }
@@ -177,8 +222,7 @@ export async function updateProfile(
     new UpdateCommand({
       TableName: tables.users,
       Key: { id },
-      // null clears it
-      UpdateExpression: `SET ${sets.join(', ')}${changes.stamina === null ? ' REMOVE stamina' : ''}`,
+      UpdateExpression: `SET ${sets.join(', ')}${removes.length > 0 ? ` REMOVE ${removes.join(', ')}` : ''}`,
       ConditionExpression: 'attribute_exists(id)',
       ...(Object.keys(names).length > 0 && { ExpressionAttributeNames: names }),
       ExpressionAttributeValues: values,
@@ -243,9 +287,14 @@ export async function softDeleteUser(id: string): Promise<void> {
   );
 }
 
+/** For the user themselves and admins. `name` is the shown name, as everywhere in the API. */
 export const toSelfDto = (u: User) => ({
   id: u.id,
-  name: u.name,
+  name: displayName(u),
+  realName: u.name,
+  nickname: u.nickname ?? null,
+  useNickname: u.useNickname ?? false,
+  nameChecked: u.nameChecked ?? false,
   email: u.email ?? null,
   phone: u.phone ?? null,
   role: u.role,
@@ -266,7 +315,7 @@ export const toSelfDto = (u: User) => ({
 /** What every member sees about a player. Stamina isn't here: who sees it is a setting. */
 export const toPublicDto = (u: User) => ({
   id: u.id,
-  name: u.name,
+  name: displayName(u),
   status: u.status,
   guest: u.guest ?? false,
   positions: u.positions ?? [],
